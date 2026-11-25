@@ -5,6 +5,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { cashOf, join, settle, sideName, standings, worth, type Call, type League, type Quote, type Side } from '../src/league.ts'
 import { betLine, details, flat, pct, resolved, stakeLine, what } from '../src/words.ts'
 import { transcribe } from './speech.ts'
+import { pickMarkets, warm } from './pick.ts'
 
 try { process.loadEnvFile('.env.local') } catch { /* no env file: dry run */ }
 const TOKEN = process.env.TELEGRAM_BOT_TOKEN
@@ -210,6 +211,7 @@ createServer(async (req, res) => {
     const body = req.method === 'POST' ? JSON.parse((await bytes(req)).toString() || '{}') : {}
     let out: unknown
     if (path === '/position' && req.method === 'POST') out = { posted: Boolean((await open(body))?.messageId != null && league.chatId) }
+    else if (path === '/markets' && req.method === 'POST') out = { markets: await pickMarkets(String(body.claim ?? '')) }
     else if (path === '/league') out = { text: board(await table()) }
     // Local stand-ins for Telegram, used to test without a bot token.
     else if (path === '/dev/claim' && req.method === 'POST') out = (claimed(body.from, body.text), { ok: true })
@@ -228,3 +230,4 @@ createServer(async (req, res) => {
 setInterval(() => pushState().catch(e => console.error('refresh failed:', String(e))), 60_000)
 
 if (TOKEN) poll()
+warm()

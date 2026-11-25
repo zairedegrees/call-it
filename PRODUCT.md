@@ -41,7 +41,7 @@ A scan of the 54 competing builds on 2026-11-24 found none that takes the wearer
 Working today:
 
 - a claim arrives from the group, is typed on the phone, or is said out loud (hold, speak, release): the league server passes the recording to a local whisper-server;
-- a Polymarket market is found from the claim's own words, with no language model, and shown as a gauge, market against wearer;
+- a Polymarket market is found from the claim and shown as a gauge, market against wearer. A small language model on the server's machine (Ollama, gemma3:4b) names what the claim means, picks among the candidates and can answer that none fits; without it, the claim's key words alone are used;
 - the wearer moves their probability and takes a paper bet sized from the gap;
 - the bot posts the card; group members join either side;
 - standings are marked to market, and calls settle when the market closes;
@@ -51,7 +51,7 @@ Working today:
 Rules that bind all future work:
 
 - Paper trading and read-only data only. Never hold user funds, never give financial advice, never commit API keys (hackathon rules).
-- No third-party API key beyond the Telegram bot's own token (decided 2026-11-25): speech-to-text and market matching run on the machine that runs the server.
+- No third-party API key beyond the Telegram bot's own token (decided 2026-11-25): speech-to-text (whisper-server) and market matching (Ollama) run on the machine that runs the server.
 - Respect the privacy of the people whose messages are shown.
 - Interface copy is currently in English.
 
@@ -61,7 +61,7 @@ Not decided or not working yet:
 
 - The product name. `app.json` still carries the template name.
 - The glasses' menu on real G2: Even's docs say a tap followed by a long press opens it, which could collide with a tap then a hold to bet. Untested on hardware.
-- Market matching is right on claims that name their subject and wrong on nicknames it does not list and on implied subjects ("the incumbent", "the yellow metal"). A language model would close that gap; one that needs an API key is ruled out.
+- Market matching still puts a wrong market first more than one time in three, most often a neighbour of the right one (another deadline, threshold or round of the same event), and 4 of 10 claims that have no market still got one.
 - Speech-to-text has only been fed a synthetic voice and one short recording in the simulator. A silent hold is caught by a loudness check whose thresholds are untuned for G2 microphones.
 - Where the league server is hosted for a packaged build.
 - Whether the drawn glasses screens are fast enough over Bluetooth on real G2.
@@ -71,7 +71,7 @@ Not decided or not working yet:
 - A working build in the simulator: `src/` for the glasses and phone, `server/` for the Telegram bot and the league.
 - Blind-read tests of the glasses screens by a reader with no context (2026-11-24): every fact was read correctly; the market screen scored 2 to 3 out of 5 for glanceability.
 - The competitor scan above. Its full report is not stored in the repo.
-- Market matching, measured 2026-11-25 on claims written by readers who had not seen the matcher, against live Polymarket search: on the 40 claims it was tuned on, the right market came first 24 times and was among the five offered 31 times (13 and 19 before); on 40 further claims, 15 and 23 (6 and 8 before; 11 and 22 when first run, before the fixes those claims suggested). The first 40, spoken by a synthetic voice and transcribed: 21 and 29.
+- Market matching, measured 2026-11-25 against live Polymarket search, on claims written by readers who had not seen the matcher (right market first / a wrong one first / nothing offered). With the local model: 26 / 14 / 0 on the 40 claims the key-word rules were tuned on, 24 / 16 / 0 on 40 further claims, 27 / 12 / 1 on the first 40 spoken by a synthetic voice and transcribed, and 0 / 4 / 6 on 10 claims that have no market; about 2 s per claim. By key words alone: 20 / 3 / 17, 10 / 6 / 24, 19 / 8 / 13 and 0 / 0 / 10. Before this work: 13 right on the first set, 6 on the second, and something was always offered. The sets age: a claim about tonight's game has no market tomorrow.
 - A sweep of studies and vendor guidelines on display glasses (2026-11-24, 68 findings, each source reopened by a second reader). What it supports: a straight gauge to compare two values, text of at least 0.6 degrees, content low and centred, few elements per screen, swipes far more reliable than taps while walking. It found no study of a monochrome green HUD, of glance duration on such glasses, or of how a payout should be worded.
 
 Absent, and not to be invented: testing on physical glasses, real users, testimonials, usage numbers, any real-money result.

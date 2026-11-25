@@ -11,6 +11,8 @@ export type GammaEvent = { id: string; title: string; markets?: GammaMarket[]; a
 
 const API = 'https://gamma-api.polymarket.com/public-search'
 const DAY = 86_400_000
+// A market is only offered when it holds at least this share of what the claim said: below it, the honest answer is "no market on that".
+const FLOOR = 0.6
 
 // Words that say nothing about which market is meant. Words for "when" are read by `due` instead.
 const STOP = new Set((
@@ -118,7 +120,8 @@ async function search(q: string): Promise<GammaEvent[]> {
 // the first word of the claim that names any item at all; by how much of the item it is for the others, or a date item
 // ("December 31") would answer every claim that says "December". A draw names both teams: it only counts when a draw was said.
 // Then: the market closes when the claim says, it is traded, and it is the game's main market, not a side bet (spread, totals).
-export function rank(claim: string, events: GammaEvent[], now = new Date()): Market[] {
+// wide: a longer list with no floor, for a reader that can judge the meaning itself (the language model on the server).
+export function rank(claim: string, events: GammaEvent[], now = new Date(), wide = false): Market[] {
   const when = due(claim, now)
   const said = [...words(claim), ...(when?.date ? [when.date] : [])]
   const draw = /\b(draw|tie|nul)\b/.test(plain(claim))
@@ -131,50 +134,63 @@ export function rank(claim: string, events: GammaEvent[], now = new Date()): Mar
   const scored = open.map(({ e, m, outcomes, item, around }) => {
     let score = 0
     let onItem = 0
+    let held = 0
+    let all = 0
     said.forEach((w, i) => {
       const weight = 2 - i / said.length
+      const here = share(w, [...item, ...around])
+      if (w !== when?.date) { all += weight; held += weight * here }
       // found nowhere, but Polymarket's own search brought the event back for it: it knows a link the title does not spell out
-      score += weight * (share(w, [...item, ...around]) || (asks(w).some(q => e.asked?.includes(q)) ? 0.5 : 0))
+      score += weight * (here || (asks(w).some(q => e.asked?.includes(q)) ? 0.5 : 0))
       const forms = [...w.said, ...w.alts.flat()]
       const much = w === subject ? 1 : item.filter(t => forms.some(f => hit(f, t))).length / Math.max(1, item.length)
       onItem = Math.max(onItem, weight * share(w, item) * much)
     })
     const bid = m.bestBid ?? 0
     const ask = m.bestAsk ?? 1
-    // An empty or very wide book has no real price: show the last traded odds and rank the market down.
+    // An empty or very wide book has no real price, so no bet can be sized against it: such a market is not offered.
     const live = tight(bid, ask)
-    const prob = live ? (bid + ask) / 2 : Number(JSON.parse(m.outcomePrices ?? '[0]')[0])
+    const prob = (bid + ask) / 2
     const days = m.endDate ? (new Date(m.endDate).getTime() - now.getTime()) / DAY : NaN
     return {
-      event: e.id,
+      // priced at all or nothing, a market is over in all but name (an hourly window that has passed, a decided race)
+      event: e.id, fits: live && prob > 0.005 && prob < 0.995 && (wide || held >= FLOOR * all),
       score: score + 2 * onItem + (when && days >= when.days[0] && days <= when.days[1] ? 1 : 0) + Math.log10(1 + (m.volume24hr ?? 0)) / 5
-        - (prob < 0.02 || prob > 0.98 ? 1 : 0) - (live ? 0 : 1) - ((m.sportsMarketType ?? 'moneyline') === 'moneyline' ? 0 : 2),
+        - (prob < 0.02 || prob > 0.98 ? 1 : 0) - ((m.sportsMarketType ?? 'moneyline') === 'moneyline' ? 0 : 2),
       market: {
         id: m.id, title: m.groupItemTitle ? `${e.title}\n> ${m.groupItemTitle}` : m.question,
         outcomes, bid, ask, prob, ends: (m.endDate ?? '').slice(0, 10),
       },
     }
-  }).sort((a, b) => b.score - a.score)
+  }).filter(r => r.fits).sort((a, b) => b.score - a.score)
   // at most two markets per event: the tap that says "wrong question" should reach another question
-  return scored.filter((r, i) => scored.slice(0, i).filter(x => x.event === r.event).length < 2).slice(0, 5).map(r => r.market)
+  const [each, most] = wide ? [3, 12] : [2, 5]
+  return scored.filter((r, i) => scored.slice(0, i).filter(x => x.event === r.event).length < each).slice(0, most).map(r => r.market)
 }
 
 // Polymarket's search answers a name far better than a sentence, so it is asked the key words together, then one by one.
-export async function findMarkets(claim: string): Promise<Market[]> {
+export function queries(claim: string) {
   const said = words(claim)
   // names first, in the order said, then the written forms of shorthands
   const singles = [...said.filter(w => !w.alts.length), ...said.filter(w => w.alts.length)].flatMap(asks).filter(q => q.length > 2 && !/^\d/.test(q)).slice(0, 7)
-  const queries = said.length ? [...new Set([said.map(w => w.said.join(' ')).join(' '), ...singles])] : [claim]
-  const answers = await Promise.allSettled(queries.map(search))
+  return said.length ? [...new Set([said.map(w => w.said.join(' ')).join(' '), ...singles])] : [claim]
+}
+
+// Every event the searches bring back, once, each with the searches that found it (the first one, the whole claim, aside).
+export async function gather(asked: string[]): Promise<GammaEvent[]> {
+  const answers = await Promise.allSettled(asked.map(search))
   const failed = answers.find(a => a.status === 'rejected')
   if (failed && answers.every(a => a.status === 'rejected')) throw failed.reason
   const events = new Map<string, GammaEvent>()
   answers.forEach((a, i) => {
     for (const e of a.status === 'fulfilled' ? a.value : []) {
       const known = events.get(e.id) ?? { ...e, asked: [] }
-      if (i > 0 || queries.length === 1) known.asked!.push(queries[i])
+      if (i > 0 || asked.length === 1) known.asked!.push(asked[i])
       events.set(e.id, known)
     }
   })
-  return rank(claim, [...events.values()])
+  return [...events.values()]
 }
+
+// By key words alone: what the glasses do by themselves when no server answers.
+export const findMarkets = async (claim: string) => rank(claim, await gather(queries(claim)))

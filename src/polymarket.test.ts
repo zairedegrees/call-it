@@ -37,6 +37,10 @@ check('"today" is read as the date in the title', first('bitcoin up or down toda
 const side = event('Eagles vs. Cowboys', [market('Eagles Team Total: O/U 19.5', 'Eagles O/U 19.5', { sportsMarketType: 'team_totals', volume24hr: 90_000 }), market('Eagles vs. Cowboys', '', { outcomes: '["Eagles","Cowboys"]', sportsMarketType: 'moneyline' })])
 check('the game itself comes before its side bets', first('the eagles will beat the cowboys', [side]) === 'Eagles vs. Cowboys')
 
+const maps = event('PGL Major Singapore 2026: Most Played Map', [market('Will Nuke be the most played map?', 'Nuke')])
+check('half a claim is not a match: better nothing than a wrong question', rank('Trump will nuke', [maps], now).length === 0)
+check('a market with no real price is not offered', rank('psg should beat roma', [event('Paris Saint-Germain FC vs. AS Roma', [market('Will PSG win?', 'Paris Saint-Germain FC', { bestBid: 0.02, bestAsk: 0.73 })])], now).length === 0)
+
 const many = event('Next Prime Minister of Spain?', ['A', 'B', 'C', 'D'].map(n => market(`Will ${n} be the next Prime Minister of Spain?`, n)))
 check('at most two markets of one event are offered', rank('next prime minister of spain', [many, barca], now).filter(m => m.title.startsWith('Next Prime')).length === 2)
 console.log('polymarket.ts ok')

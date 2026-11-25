@@ -272,11 +272,13 @@ async function handleClaim(text: string, author = '') {
   if (!claim) return show('message', { big: "Didn't catch that", sub: 'Hold and try again' })
   show('busy', { big: 'Asking Polymarket...' })
   try {
-    markets = await findMarkets(claim)
+    // the league server chooses with its language model; without a server the glasses ask Polymarket themselves, by key words
+    markets = await fetch(`${LEAGUE}/markets`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ claim }) })
+      .then(r => (r.ok ? r.json() : Promise.reject(r.status))).then(r => r.markets as Market[]).catch(() => findMarkets(claim))
   } catch (e) {
     return show('message', { big: 'Polymarket unreachable', sub: String(e) })
   }
-  if (!markets.length) return show('message', { big: 'No live market on that' })
+  if (!markets.length) return show('message', { big: 'No Polymarket question on that', sub: 'Try again with the name of the team, the person or the price' })
   openMarket(0)
 }
 
