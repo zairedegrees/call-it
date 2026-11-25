@@ -16,16 +16,23 @@ export const moneyWord = (pro: boolean) => (pro ? 'Paper' : 'Play money')
 // Holding is the only gesture that spends: a tap goes wrong far more often while walking, and wearers report stray touches.
 export const betHint = (pro: boolean) => (pro ? 'hold: place this paper bet' : 'hold: place this bet')
 // Plain words never say YES or NO: "$32 on NO" left readers asking "no what?". They say what the bet is for or against
-// (the title's own item when it has a short one, "it" otherwise) and what has to happen.
-const item = (title?: string) => { const it = title?.split('\n> ')[1]; return it && it.length <= 18 ? it : '' }
+// (the title's own item when it is a short name, "it" otherwise: "against 58,000" says nothing) and what has to happen.
+const item = (title?: string) => { const it = title?.split('\n> ')[1]; return it && it.length <= 18 && /[a-z]{2}/i.test(it) ? it : '' }
 const stance = (side: string, title?: string) => (side === 'YES' ? `for ${item(title) || 'it'}` : side === 'NO' ? `against ${item(title) || 'it'}` : `on ${side}`)
 const when = (side: string) => (side === 'YES' ? 'if it happens' : side === 'NO' ? "if it doesn't happen" : 'if right')
 export const stakeLine = (t: { side: Side; stake: number }, outcomes: string[] | undefined, pro: boolean, title?: string) => {
   const side = sideName(t.side, outcomes)
   return pro ? `$${t.stake} on ${side}` : `$${t.stake} ${stance(side, title)}`
 }
-// On the glasses the money is called play money right where the amount is.
-export const gainLine = (t: Ticket, outcomes?: string[]) => `$${profit(t)} play-money profit ${when(sideName(t.side, outcomes))}`
+// The bet while it is on offer. Next to "You 64%", "$30 against Arsenal" read as betting against one's own opinion:
+// the stake is on the gap with the market, so the line says that. The lines after it say what has to happen.
+export const offerLine = (t: { side: Side; stake: number }) => `$${t.stake} says Polymarket is too ${t.side === 'NO' ? 'high' : 'low'}`
+// On the glasses the money is called play money right where the amount is. A named outcome is named again here,
+// since the offer above it no longer does.
+export const gainLine = (t: Ticket, outcomes?: string[]) => {
+  const side = sideName(t.side, outcomes)
+  return `$${profit(t)} play-money profit ${side === t.side ? when(side) : `if it's ${side}`}`
+}
 // The part of a title that the stake line has not already said.
 export const rest = (title: string, pro: boolean) => (!pro && item(title) ? title.split('\n> ')[0] : flat(title))
 export const resolved = (side: string, pro: boolean) =>

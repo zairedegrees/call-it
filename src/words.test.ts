@@ -1,4 +1,4 @@
-import { betHint, betLine, bookLine, counterLine, details, ends, moneyWord, resolved, rest, stakeLine, takenLine } from './words.ts'
+import { betHint, betLine, bookLine, counterLine, details, ends, gainLine, moneyWord, offerLine, resolved, rest, stakeLine, takenLine } from './words.ts'
 import { ticket } from './bet.ts'
 
 function check(name: string, ok: boolean) {
@@ -27,7 +27,11 @@ check('plain bet for', betLine(yes, undefined, false)[0] === `$${yes.stake} for 
 check('a long item is not squeezed into the bet', stakeLine(no, undefined, false, 'Who wins the House?\n> The Republican Party of the US') === `$${no.stake} against it`)
 check('a named outcome is named once', betLine(yes, ['Up', 'Down'], false)[0] === `$${yes.stake} on Up, $${Math.round(yes.shares - yes.stake)} profit if right`)
 check('a profit under a dollar keeps its cents', betLine({ side: 'YES', price: 0.74, stake: 1, shares: 1 / 0.74 }, undefined, false)[0] === '$1 for it, $0.35 profit if it happens')
+check('a threshold is not a thing to be for or against', betLine(yes, undefined, false, 'Bitcoin above ___ on November 25?\n> 58,000')[0].startsWith(`$${yes.stake} for it,`))
 check('plain taken line says the money is not real', takenLine(no, undefined, false) === `$${gain} play-money profit if it doesn't happen`)
+check('an offer below the market says the market is too high', offerLine(no) === `$${no.stake} says Polymarket is too high`)
+check('an offer above the market says the market is too low', offerLine(yes) === `$${yes.stake} says Polymarket is too low`)
+check('under an offer a named outcome is named', gainLine(no, ['Up', 'Down']) === `$${gain} play-money profit if it's Down`)
 check('plain counter is the friend\'s own bet', counterLine(countered, false, epl) === '$3 for Arsenal, $1 profit if it happens')
 check('the stake alone, both ways of saying it', stakeLine(no, undefined, false) === `$${no.stake} against it` && stakeLine(no, undefined, true, epl) === `$${no.stake} on NO`)
 check('the title is not repeated after a stake that named its item', rest(epl, false) === 'EPL: 2027 Champion' && rest(epl, true) === 'EPL: 2027 Champion: Arsenal' && rest('Will it rain?', false) === 'Will it rain?')

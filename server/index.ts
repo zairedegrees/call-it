@@ -4,12 +4,14 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { cashOf, join, settle, sideName, standings, worth, type Call, type League, type Quote, type Side } from '../src/league.ts'
 import { betLine, details, flat, pct, resolved, stakeLine, what } from '../src/words.ts'
+import { transcribe } from './speech.ts'
 
 try { process.loadEnvFile('.env.local') } catch { /* no env file: dry run */ }
 const TOKEN = process.env.TELEGRAM_BOT_TOKEN
 const PORT = Number(process.env.PORT ?? 8787)
 const FILE = process.env.LEAGUE_FILE ?? '.data/league.json'
 const GAMMA = 'https://gamma-api.polymarket.com'
+const STT = process.env.STT_URL ?? 'http://127.0.0.1:8178' // whisper-server, started by `npm run stt`
 const GLASSES = 'glasses' // wearer id until someone sends /glasses in the group
 
 const league: League = (() => {
@@ -186,7 +188,7 @@ async function poll() {
   }
 }
 
-const read = (req: IncomingMessage) => new Promise<string>(resolve => { let s = ''; req.on('data', c => (s += c)); req.on('end', () => resolve(s)) })
+const bytes = (req: IncomingMessage) => new Promise<Buffer>(resolve => { const parts: Buffer[] = []; req.on('data', c => parts.push(c)); req.on('end', () => resolve(Buffer.concat(parts))) })
 
 createServer(async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*')
@@ -200,7 +202,12 @@ createServer(async (req, res) => {
       req.on('close', () => clients.delete(res))
       return void res.write(`event: state\ndata: ${JSON.stringify(await snapshot())}\n\n`)
     }
-    const body = req.method === 'POST' ? JSON.parse((await read(req)) || '{}') : {}
+    // The glasses send the recording here and never talk to the speech-to-text engine themselves.
+    if (path === '/stt' && req.method === 'POST') {
+      res.setHeader('content-type', 'application/json')
+      return void res.end(JSON.stringify({ text: await transcribe(await bytes(req), STT) }))
+    }
+    const body = req.method === 'POST' ? JSON.parse((await bytes(req)).toString() || '{}') : {}
     let out: unknown
     if (path === '/position' && req.method === 'POST') out = { posted: Boolean((await open(body))?.messageId != null && league.chatId) }
     else if (path === '/league') out = { text: board(await table()) }

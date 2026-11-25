@@ -40,8 +40,8 @@ A scan of the 54 competing builds on 2026-11-24 found none that takes the wearer
 
 Working today:
 
-- a claim arrives from the group, or is typed on the phone;
-- a Polymarket market is found and shown as a gauge, market against wearer;
+- a claim arrives from the group, is typed on the phone, or is said out loud (hold, speak, release): the league server passes the recording to a local whisper-server;
+- a Polymarket market is found from the claim's own words, with no language model, and shown as a gauge, market against wearer;
 - the wearer moves their probability and takes a paper bet sized from the gap;
 - the bot posts the card; group members join either side;
 - standings are marked to market, and calls settle when the market closes;
@@ -51,17 +51,18 @@ Working today:
 Rules that bind all future work:
 
 - Paper trading and read-only data only. Never hold user funds, never give financial advice, never commit API keys (hackathon rules).
+- No third-party API key beyond the Telegram bot's own token (decided 2026-11-25): speech-to-text and market matching run on the machine that runs the server.
 - Respect the privacy of the people whose messages are shown.
 - Interface copy is currently in English.
 
-Terms in use: claim, call, league, "Polymarket says", "you say". In user mode a bet is said as "$32 against Arsenal, $87 profit if it doesn't happen" or "$32 for Arsenal, $11 profit if it happens" ("it" when the market's title has no short item of its own): never YES / NO, "odds", "to win" or "becomes", which first-time readers stumbled on. Pro mode keeps YES / NO, cents and shares. The money is "play money" in user mode and "paper" in pro mode; "paper money" alone reads as banknotes to people who have never traded.
+Terms in use: claim, call, league, "Polymarket says", "you say". In user mode a bet is said as "$32 against Arsenal, $87 profit if it doesn't happen" or "$32 for Arsenal, $11 profit if it happens" ("it" when the market's title has no short item of its own): never YES / NO, "odds", "to win" or "becomes", which first-time readers stumbled on. While a bet is on offer the glasses say what it is a bet on, "$30 says Polymarket is too high" (chosen 2026-11-25): next to "You 64%", "$30 against Arsenal" read as betting against one's own view. Pro mode keeps YES / NO, cents and shares. The money is "play money" in user mode and "paper" in pro mode; "paper money" alone reads as banknotes to people who have never traded.
 
 Not decided or not working yet:
 
 - The product name. `app.json` still carries the template name.
 - The glasses' menu on real G2: Even's docs say a tap followed by a long press opens it, which could collide with a tap then a hold to bet. Untested on hardware.
-- Speech-to-text is wired but has no model or key behind it.
-- Market matching is by keyword and is often wrong; picking with an LLM is planned.
+- Market matching is right on claims that name their subject and wrong on nicknames it does not list and on implied subjects ("the incumbent", "the yellow metal"). A language model would close that gap; one that needs an API key is ruled out.
+- Speech-to-text has only been fed a synthetic voice and one short recording in the simulator. A silent hold is caught by a loudness check whose thresholds are untuned for G2 microphones.
 - Where the league server is hosted for a packaged build.
 - Whether the drawn glasses screens are fast enough over Bluetooth on real G2.
 
@@ -70,6 +71,7 @@ Not decided or not working yet:
 - A working build in the simulator: `src/` for the glasses and phone, `server/` for the Telegram bot and the league.
 - Blind-read tests of the glasses screens by a reader with no context (2026-11-24): every fact was read correctly; the market screen scored 2 to 3 out of 5 for glanceability.
 - The competitor scan above. Its full report is not stored in the repo.
+- Market matching, measured 2026-11-25 on claims written by readers who had not seen the matcher, against live Polymarket search: on the 40 claims it was tuned on, the right market came first 24 times and was among the five offered 31 times (13 and 19 before); on 40 further claims, 15 and 23 (6 and 8 before; 11 and 22 when first run, before the fixes those claims suggested). The first 40, spoken by a synthetic voice and transcribed: 21 and 29.
 - A sweep of studies and vendor guidelines on display glasses (2026-11-24, 68 findings, each source reopened by a second reader). What it supports: a straight gauge to compare two values, text of at least 0.6 degrees, content low and centred, few elements per screen, swipes far more reliable than taps while walking. It found no study of a monochrome green HUD, of glance duration on such glasses, or of how a payout should be worded.
 
 Absent, and not to be invented: testing on physical glasses, real users, testimonials, usage numbers, any real-money result.

@@ -4,7 +4,7 @@ import {
 } from '@evenrealities/even_hub_sdk'
 import { findMarkets, type Market } from './polymarket'
 import { ticket, type Ticket } from './bet'
-import { betHint, betLine, bookLine, counterLine, flat, gainLine, moneyWord, pct, resolved, rest, stakeLine, takenLine, what, type Countered } from './words'
+import { betHint, betLine, bookLine, counterLine, flat, gainLine, moneyWord, offerLine, pct, resolved, rest, stakeLine, takenLine, what, type Countered } from './words'
 
 // Gestures mean one thing on every screen: a tap moves on or closes, a swipe sets the number, a hold acts (listen, bet).
 type Bet = Ticket & { title: string; outcomes?: string[]; you: number; market: number; at: number }
@@ -19,7 +19,6 @@ type Screen = { top: string; hero: Card | Gauge | Standing; hint: string }
 
 const STEP = 0.05
 const LINGER_MS = 10_000 // a confirmation or a notice closes by itself. A design choice: no study found backs a duration
-const STT_URL = import.meta.env.VITE_STT_URL as string | undefined
 const LEAGUE = (import.meta.env.VITE_LEAGUE_URL as string | undefined) ?? 'http://localhost:8787'
 const W = 576
 const H = 200
@@ -76,7 +75,7 @@ function view(): Screen {
       hero: {
         title: m.title, market: m.prob, you, moved, live: Boolean(t), what: what(m.outcomes),
         big: !t ? [you === m.prob ? 'Nothing to bet' : 'Too close to bet']
-          : pro ? betLine(t, m.outcomes, true) : [...new Set([stakeLine(t, m.outcomes, false, m.title), stakeLine(t, m.outcomes, false)])],
+          : pro ? betLine(t, m.outcomes, true) : [offerLine(t)],
         small: !moved ? 'And you? Swipe up or down'
           : !t ? (you === m.prob ? 'You say the same as Polymarket' : 'Swipe further away from Polymarket') : pro ? '' : gainLine(t, m.outcomes),
       },
@@ -317,13 +316,11 @@ function wav(chunks: Uint8Array[]) {
   return new Blob([head, ...chunks] as BlobPart[], { type: 'audio/wav' })
 }
 
+// the league server passes the recording to its speech-to-text engine
 async function transcribe(chunks: Uint8Array[]) {
-  const form = new FormData()
-  form.append('file', wav(chunks), 'claim.wav')
-  form.append('response_format', 'json')
-  const res = await fetch(`${STT_URL}/inference`, { method: 'POST', body: form })
+  const res = await fetch(`${LEAGUE}/stt`, { method: 'POST', body: wav(chunks) })
   if (!res.ok) throw new Error(`speech-to-text ${res.status}`)
-  return String((await res.json()).text ?? '').replace(/[[(][^\])]*[\])]/g, '').trim()
+  return String((await res.json()).text)
 }
 
 async function listen() {
@@ -336,13 +333,14 @@ async function listen() {
 
 async function release() {
   await bridge.audioControl(false)
-  if (!STT_URL) return show('message', { big: 'No speech-to-text yet', sub: 'Type the claim in the phone panel' })
   show('busy', { big: 'Transcribing...' })
+  let heard = ''
   try {
-    await handleClaim(await transcribe(pcm))
-  } catch (e) {
-    show('message', { big: 'Speech-to-text failed', sub: String(e) })
+    heard = await transcribe(pcm)
+  } catch {
+    return show('message', { big: 'Speech-to-text is off', sub: 'Type the claim in the phone panel' })
   }
+  await handleClaim(heard)
 }
 
 function gesture(t: OsEventTypeList) {
