@@ -3,33 +3,47 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no" />
-    <title>Even Hub Minimal</title>
+    <title>Heads Up</title>
     <style>
       html, body {
         margin: 0;
         height: 100%;
-        /* ER brand dark-theme surface (#232323) + Neutral-200 text (#E5E5E5). */
         background: #232323;
         color: #E5E5E5;
         font: 14px/1.4 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-        /* Kill WebView zoom + iOS auto-sizing + rubber-band scroll. */
         touch-action: manipulation;
         -webkit-text-size-adjust: 100%;
         overscroll-behavior: none;
       }
-      #app {
-        display: flex;
-        height: 100%;
-        align-items: center;
-        justify-content: center;
-        padding: 24px;
-        box-sizing: border-box;
-        text-align: center;
-      }
+      #app { padding: 20px; box-sizing: border-box; max-width: 480px; }
+      form { display: flex; gap: 8px; margin: 12px 0; }
+      input, button { font: inherit; padding: 10px 12px; border-radius: 8px; border: 1px solid #555; background: #2c2c2c; color: inherit; }
+      input { flex: 1; min-width: 0; }
+      pre { white-space: pre-wrap; margin: 12px 0; padding-top: 12px; border-top: 1px solid #3a3a3a; }
+      #glasses { background: #000; color: #3d3; border-radius: 10px; padding: 8px 12px; margin: 12px 0; }
+      #glasses pre { border: 0; margin: 0; padding: 4px 0; }
+      #glasses canvas { display: block; width: 100%; }
+      kbd { border: 1px solid #555; border-radius: 4px; padding: 0 5px; }
+      .switch { display: flex; align-items: baseline; gap: 8px; margin: 12px 0; cursor: pointer; }
+      .switch input { flex: none; width: 16px; height: 16px; margin: 0; padding: 0; accent-color: #3d3; translate: 0 2px; }
+      :focus-visible { outline: 2px solid #3d3; outline-offset: 2px; }
+      .dim { color: #999; }
     </style>
   </head>
   <body>
-    <div id="app">Companion app is running. Check the glasses display.</div>
+    <div id="app">
+      <strong>Everything you hear has a price</strong>
+      <p class="dim">Play-money bets on Polymarket's live percentages. Hold the temple while someone makes a claim, or type it here.</p>
+      <form id="claim-form">
+        <input id="claim" placeholder="Type a claim, e.g. the Fed will not cut in December" autocomplete="off" />
+        <button>Price it</button>
+      </form>
+      <p class="dim"><kbd>↑</kbd> <kbd>↓</kbd> more or less likely · <kbd>Enter</kbd> tap: next, close · <kbd>Space</kbd> hold: bet, listen</p>
+      <label class="switch"><input type="checkbox" id="pro" /> Pro numbers <span class="dim">prices in cents, shares and the book instead of plain words</span></label>
+      <div id="glasses"><pre id="m-top"></pre><pre id="m-line"></pre></div>
+      <pre id="ledger" class="dim"></pre>
+      <button id="reset">Reset play-money account</button>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
