@@ -74,8 +74,11 @@ npm run stt        # whisper-server, port 8178
 ### Tests
 
 ```bash
-npm test
+npm test       # the league's arithmetic, the wording, the choice of questions, the silence check
+npm run e2e    # the whole loop on a stack of its own: dry-run server, app and simulator, live Polymarket data
 ```
+
+`npm run e2e` starts its own league server in dry run on port 8788, so nothing is posted to Telegram: it checks the screens of the glasses and the exact messages and buttons the bot would send. The speech check runs when `npm run stt` is up.
 
 ## How it is built
 

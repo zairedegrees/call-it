@@ -10,6 +10,7 @@
     "pack": "npm run build && evenhub pack app.json dist",
     "simulate": "evenhub-simulator http://localhost:5173",
     "test": "node --experimental-strip-types src/league.test.ts && node --experimental-strip-types src/words.test.ts && node --experimental-strip-types src/polymarket.test.ts && node --experimental-strip-types server/speech.test.ts",
+    "e2e": "node --experimental-strip-types e2e/league.ts",
     "server": "node --experimental-strip-types server/index.ts",
     "stt": "whisper-server -m .data/stt/ggml-large-v3-turbo-q5_0.bin --host 127.0.0.1 --port 8178 -l auto"
   },
