@@ -3,7 +3,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, settle, sideName, STAKE, standings, worth, type Call, type League, type Position, type Quote, type Side } from '../src/league.ts'
-import { answerWord, betLine, details, pct, resolved, tight, what } from '../src/words.ts'
+import { answerWord, betLine, details, pct, profit, resolved, tight, what } from '../src/words.ts'
 import { findMarkets, type Market } from '../src/polymarket.ts'
 import { transcribe } from './speech.ts'
 
@@ -58,7 +58,7 @@ const asking = (m: Market) => `${m.question}\nPolymarket says ${pct(m.prob)}${wh
 const sentence = (c: Call) => (c.question ?? c.title).replace('\n> ', ': ') // calls stored before questions were kept have a title only
 function card(c: Call) {
   const line = (p: Position) => !c.outcome ? betLine(p, c.outcomes)
-    : `${answerWord(p.side, c.outcomes)}, ${p.side === c.outcome ? `won $${Math.round(p.shares - p.stake)}` : `lost $${p.stake}`}`
+    : `${answerWord(p.side, c.outcomes)}, ${p.side === c.outcome ? `won $${profit(p)}` : `lost $${p.stake}`}`
   return [
     `${c.by ? `${c.by} asked` : `${wearerName()} asks`}: ${sentence(c)}`,
     `Polymarket said ${pct(c.marketProb)}${what(c.outcomes)}.`,
@@ -90,7 +90,7 @@ async function table() {
       save()
       await redraw(c)
       const mine = c.positions.find(p => p.player === wearerId())
-      push('settled', { question: sentence(c), text: resolved(outcome, c.outcomes), pnl: mine ? Math.round((mine.side === outcome ? mine.shares : 0) - mine.stake) : null })
+      push('settled', { question: sentence(c), text: resolved(outcome, c.outcomes), pnl: mine ? (mine.side === outcome ? Number(profit(mine)) : -mine.stake) : null })
     }
   }
   return standings(league, quotes)
