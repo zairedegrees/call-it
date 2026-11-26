@@ -25,7 +25,7 @@ It is being built as a submission to the "Heads Up: Even Realities Hackathon" (D
 
 A friend asks, the glasses answer in one swipe, and the group takes sides on the card in Telegram.
 
-A scan of the 113 competing builds on 2026-11-26 (111 readable, by their descriptions plus six READMEs) found none with social or multiplayer prediction and none where a Telegram group bets. Twenty-three show a prediction market on G2, all single-player; one already does voice to market to solo paper bet. Outside the hackathon, the nearest idea is Oddsey, a play-money league on Polymarket odds in iMessage, without glasses; Telegram bots with group leaderboards exist for real money on other markets. The Even Hub catalogue itself was not searched.
+A scan of the 113 competing builds on 2026-11-26 (111 readable, by their descriptions plus six READMEs) found none with social or multiplayer prediction and none where a Telegram group bets. Twenty-three show a prediction market on G2, all single-player; one already does voice to market to solo paper bet. Outside the hackathon, the nearest idea is Oddsey, a play-money league on Polymarket odds in iMessage, without glasses; Telegram bots with group leaderboards exist for real money on other markets. The Even Hub catalogue, searched the same day (288 apps seen through its search, which returns six results per query): no result for "polymarket" or "prediction market"; about a dozen crypto and stock tickers, two casino odds aids, seven Telegram clients for reading and sending messages, and no game played by a group.
 
 ## Operating Context
 
