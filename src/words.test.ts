@@ -1,23 +1,25 @@
-import { answerLine, betLine, details, ends, gainLine, lean, resolved, what } from './words.ts'
+import { answerWord, betLine, details, ends, gainLine, offerLine, resolved, what } from './words.ts'
 
 function check(name: string, ok: boolean) {
   if (!ok) throw new Error(`FAIL ${name}`)
 }
 
-// What the glasses and the card must never say: a price in cents, shares, the book, a side called YES or NO.
+// What the glasses and the card must never say: a price in cents, shares, the book, a side shouted the way a market writes it.
 const JARGON = /\d\s?c\b|\bsh\b|\bshares?\b|\bbid\b|\bask\b|@|\bpaper\b|\bodds\b|\b(YES|NO)\b/
 const now = new Date('2026-11-24T12:00:00Z')
 const less = { side: 'NO' as const, price: 0.27, stake: 10, shares: 10 / 0.27 } // bought at 27c: $37.04 back if it does not happen
 const more = { side: 'YES' as const, price: 0.74, stake: 10, shares: 10 / 0.74 }
 const teams = ['Heat', '76ers']
 
-check('the answer is a direction from Polymarket\'s number', answerLine('NO', 0.735) === 'less likely than 74%' && answerLine('YES', 0.735) === 'more likely than 74%')
+check('the answer is the question\'s own word', answerWord('NO') === 'No' && answerWord('YES') === 'Yes' && answerWord('NO', teams) === '76ers')
+check('before the swipe each answer shows what it pays', offerLine('YES', { bid: 0.137, ask: 0.138 }, 10) === '+$62 if it happens' && offerLine('NO', { bid: 0.137, ask: 0.138 }, 10) === "+$2 if it doesn't happen")
+check('a named outcome needs no condition, a side without a price says so', offerLine('NO', { bid: 0.73, ask: 0.74 }, 10, teams) === '+$27' && offerLine('YES', { bid: 0, ask: 1 }, 10) === 'no price right now')
 check('the gain names the money, the profit and what has to happen', gainLine(less) === "$10 play money, $27 profit if it doesn't happen")
-check('a card line says which way, the stake, the profit and the condition', betLine(more) === 'more likely, $10, $4 profit if it happens')
-check('on a question with named outcomes the condition names one', betLine(less, teams) === "less likely, $10, $27 profit if it's 76ers" && what(teams) === ' Heat')
+check('a card line says the answer, the stake, the profit and the condition', betLine(more) === 'Yes, $10, $4 profit if it happens' && betLine(less) === "No, $10, $27 profit if it doesn't happen")
+check('on a question with named outcomes the name is the answer', betLine(less, teams) === '76ers, $10, $27 profit' && gainLine(less, teams) === "$10 play money, $27 profit if it's 76ers" && what(teams) === ' Heat')
 check('a profit under a dollar keeps its cents', gainLine({ side: 'YES', stake: 10, shares: 10 / 0.97 }).includes('$0.31 profit'))
 check('a resolution in plain words', resolved('NO') === "It didn't happen" && resolved('YES') === 'It happened' && resolved('NO', teams) === "It's 76ers")
-for (const said of [answerLine('NO', 0.5), gainLine(less), betLine(more), betLine(less, teams), lean('YES'), resolved('NO'), resolved('YES', teams)])
+for (const said of [answerWord('NO'), offerLine('YES', { bid: 0.5, ask: 0.51 }, 10), gainLine(less), betLine(more), betLine(less, teams), resolved('NO'), resolved('YES', teams)])
   check(`plain words only: ${said}`, !JARGON.test(said))
 
 check('an end date is short, with the year only when it is another one', ends('2026-12-10', now) === 'Dec 10' && ends('2027-05-30', now) === 'May 30, 2027' && ends('', now) === '')

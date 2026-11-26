@@ -1,7 +1,7 @@
-import { sideName, type Side } from './league.ts'
+import { priceOf, sideName, type Side } from './league.ts'
 
 // Every phrase that names a bet is said here, in plain words. The glasses and the Telegram bot only place these strings.
-// Nobody picks "a side of a market": they say whether Polymarket's number is too low or too high, for one fixed stake.
+// An answer is the question's own: Yes or No, or the outcome's name, for one fixed stake.
 // Market numbers (prices in cents, shares, the book) are only said behind the card's Details button.
 
 type Bet = { side: Side; stake: number; shares: number }
@@ -14,17 +14,23 @@ export const what = (outcomes?: string[]) => (outcomes && outcomes[0] !== 'Yes' 
 // unsure whether the stake was included. Under a dollar it keeps its cents.
 export const profit = (b: Bet) => (b.shares - b.stake < 1 ? (b.shares - b.stake).toFixed(2) : `${Math.round(b.shares - b.stake)}`)
 
-export const lean = (side: Side) => (side === 'YES' ? 'more likely' : 'less likely')
-const when = (side: Side, outcomes?: string[]) => {
-  const name = sideName(side, outcomes)
-  return name !== side ? `if it's ${name}` : side === 'YES' ? 'if it happens' : "if it doesn't happen"
+// An outcome with its own name ("Heat") says what has to happen by itself.
+const named = (side: Side, outcomes?: string[]) => sideName(side, outcomes) !== side
+// The answer by its name: "Yes", "No", or the outcome's own name
+export const answerWord = (side: Side, outcomes?: string[]) => (named(side, outcomes) ? sideName(side, outcomes) : side === 'YES' ? 'Yes' : 'No')
+const when = (side: Side, outcomes?: string[]) =>
+  named(side, outcomes) ? `if it's ${sideName(side, outcomes)}` : side === 'YES' ? 'if it happens' : "if it doesn't happen"
+// What an answer would add, shown next to it before the swipe: "+$62 if it happens"
+export const offerLine = (side: Side, book: { bid: number; ask: number }, stake: number, outcomes?: string[]) => {
+  const price = priceOf(side, book)
+  if (!(price > 0 && price < 1)) return 'no price right now'
+  return `+$${profit({ side, stake, shares: stake / price })}${named(side, outcomes) ? '' : ` ${when(side)}`}`
 }
-// The answer as the glasses say it back: "less likely than 74%"
-export const answerLine = (side: Side, prob: number) => `${lean(side)} than ${pct(prob)}`
-// Under it, with the money named where the amount is: "$10 play money, $27 profit if it doesn't happen"
+// Under the answer once given, with the money named where the amount is: "$10 play money, $27 profit if it doesn't happen"
 export const gainLine = (b: Bet, outcomes?: string[]) => `$${b.stake} play money, $${profit(b)} profit ${when(b.side, outcomes)}`
-// One player's line on the group's card: "less likely, $10, $27 profit if it doesn't happen"
-export const betLine = (b: Bet, outcomes?: string[]) => `${lean(b.side)}, $${b.stake}, $${profit(b)} profit ${when(b.side, outcomes)}`
+// One player's line on the group's card: "No, $10, $27 profit if it doesn't happen"
+export const betLine = (b: Bet, outcomes?: string[]) =>
+  `${answerWord(b.side, outcomes)}, $${b.stake}, $${profit(b)} profit${named(b.side, outcomes) ? '' : ` ${when(b.side)}`}`
 export const resolved = (side: Side, outcomes?: string[]) => {
   const name = sideName(side, outcomes)
   return name !== side ? `It's ${name}` : side === 'YES' ? 'It happened' : "It didn't happen"

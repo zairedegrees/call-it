@@ -3,7 +3,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, settle, sideName, STAKE, standings, worth, type Call, type League, type Position, type Quote, type Side } from '../src/league.ts'
-import { betLine, details, lean, pct, resolved, tight, what } from '../src/words.ts'
+import { answerWord, betLine, details, pct, resolved, tight, what } from '../src/words.ts'
 import { findMarkets, type Market } from '../src/polymarket.ts'
 import { transcribe } from './speech.ts'
 
@@ -58,7 +58,7 @@ const asking = (m: Market) => `${m.question}\nPolymarket says ${pct(m.prob)}${wh
 const sentence = (c: Call) => (c.question ?? c.title).replace('\n> ', ': ') // calls stored before questions were kept have a title only
 function card(c: Call) {
   const line = (p: Position) => !c.outcome ? betLine(p, c.outcomes)
-    : `${lean(p.side)}, ${p.side === c.outcome ? `won $${Math.round(p.shares - p.stake)}` : `lost $${p.stake}`}`
+    : `${answerWord(p.side, c.outcomes)}, ${p.side === c.outcome ? `won $${Math.round(p.shares - p.stake)}` : `lost $${p.stake}`}`
   return [
     `${c.by ? `${c.by} asked` : `${wearerName()} asks`}: ${sentence(c)}`,
     `Polymarket said ${pct(c.marketProb)}${what(c.outcomes)}.`,
@@ -70,7 +70,7 @@ function card(c: Call) {
 }
 const buttons = (c: Call) => (c.outcome ? { inline_keyboard: [] } : {
   inline_keyboard: [
-    [{ text: 'More likely', callback_data: `y:${c.id}` }, { text: 'Less likely', callback_data: `n:${c.id}` }],
+    [{ text: answerWord('YES', c.outcomes), callback_data: `y:${c.id}` }, { text: answerWord('NO', c.outcomes), callback_data: `n:${c.id}` }],
     [{ text: 'Details', callback_data: `d:${c.id}` }],
   ],
 })
@@ -163,7 +163,7 @@ async function counter(callId: number, player: string, name: string, side: Side)
   }
   save()
   await redraw(call)
-  push('counter', { name, side, stake: position.stake, question: sentence(call), same: side === call.positions[0].side })
+  push('counter', { name, side, answer: answerWord(side, call.outcomes), stake: position.stake, question: sentence(call), same: side === call.positions[0].side })
   await pushState()
   return `You're in: ${betLine(position, call.outcomes)}`
 }

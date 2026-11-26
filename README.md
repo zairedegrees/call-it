@@ -8,8 +8,8 @@ Built for the Heads Up: Even Realities Hackathon (Nov 23–29, 2026). Tracks: 01
 
 1. In the group, a friend sends `/call` and a few words, like `/call arsenal league`. The bot answers with up to three open Polymarket questions as buttons.
 2. The friend taps one. It appears on the wearer's glasses: the question, and what Polymarket says ("Polymarket says 74%").
-3. The wearer swipes up for "more likely" or down for "less likely". That puts $10 of play money on that side at Polymarket's price of the moment. A tap within 3 seconds undoes it.
-4. The bot turns the message into a card. Everyone in the group can say "More likely" or "Less likely" with one button, for the same $10, or open "Details" for the market's own numbers.
+3. The wearer swipes up for Yes or down for No. Each answer shows what it would pay ("+$62 if it happens"), and the swipe puts $10 of play money on it at Polymarket's price of the moment. A tap within 3 seconds undoes it.
+4. The bot turns the message into a card. Everyone in the group can answer Yes or No with one button, for the same $10, or open "Details" for the market's own numbers.
 5. `/league` shows the standings. Open positions are valued at the current price, and a question settles when its market closes.
 
 The wearer can also start a question without the phone: hold the temple, say a few words, pick one of the three questions found.
@@ -18,14 +18,14 @@ The wearer can also start a question without the phone: hold the temple, say a f
 
 | Screen | Gesture | What it does |
 |---|---|---|
-| Question | swipe up / swipe down | more likely / less likely, $10 of play money |
+| Question | swipe up / swipe down | Yes / No, $10 of play money |
 | Question | tap | skip |
 | Answer on its way | tap | undo (3 seconds) |
 | List of questions | swipe, then tap | choose, then open |
 | Standings | hold, speak, release | find a question by voice |
 | Anywhere | double tap | leave |
 
-The screen is drawn for a 576 × 288 monochrome display: one question, one number, two gestures.
+The screen is drawn for a 576 × 288 monochrome display: one question, one number, two answers with what each pays.
 
 ## Run it
 

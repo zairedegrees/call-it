@@ -4,15 +4,15 @@ import {
 } from '@evenrealities/even_hub_sdk'
 import type { Market } from './polymarket.ts'
 import { STAKE, type Position, type Side } from './league.ts'
-import { answerLine, gainLine, lean, pct, what } from './words.ts'
+import { answerWord, gainLine, offerLine, pct, what } from './words.ts'
 
-// The glasses do two things. Answer a question with one swipe: Polymarket's number is too low, or too high.
+// The glasses do two things. Answer a question with one swipe: yes or no, each shown with what it pays.
 // And find a question: hold, say a few words, pick one of three. Everything else happens in the Telegram group.
 type Mode = 'idle' | 'listening' | 'busy' | 'choices' | 'question' | 'sending' | 'sent' | 'message'
 type Question = { market: Market; from: string; messageId?: number } // from: who asked in the group, empty when found by voice
 // The four things the drawn band in the middle of the screen can show.
 type Card = { big: string; sub?: string } // sub holds up to three lines
-type Ask = { title: string; says: string; unit: string }
+type Ask = { title: string; says: string; unit: string; answers: { name: string; gain: string }[] } // answers: swipe up, then swipe down
 type List = { list: { text: string; right: string }[]; at: number }
 type Standing = { rank: number; of: number; pnl: number; open: number; rows: { name: string; pnl: number; me: boolean }[]; last?: string }
 type Screen = { top: string; hero: Card | Ask | List | Standing; hint: string }
@@ -48,17 +48,20 @@ const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 3)}...` 
 function view(): Screen {
   if (mode === 'question' && asked) return {
     top: asked.from ? `${asked.from} asks` : ' ',
-    hero: { title: asked.market.question, says: pct(asked.market.prob), unit: what(asked.market.outcomes) },
+    hero: {
+      title: asked.market.question, says: pct(asked.market.prob), unit: what(asked.market.outcomes),
+      answers: (['YES', 'NO'] as const).map(s => ({ name: answerWord(s, asked!.market.outcomes), gain: offerLine(s, asked!.market, STAKE, asked!.market.outcomes) })),
+    },
     hint: `a swipe bets $${STAKE} play money   tap: skip`, // a first-time reader could not tell whether the swipe already spends
   }
   if (mode === 'sending' && asked) return {
     top: 'Posting to the group...',
-    hero: { big: `You: ${answerLine(side, asked.market.prob)}`, sub: `$${STAKE} play money\n${asked.market.question}` },
+    hero: { big: `You: ${answerWord(side, asked.market.outcomes)}`, sub: `$${STAKE} play money\n${asked.market.question}` },
     hint: 'tap: undo',
   }
   if (mode === 'sent' && asked) return {
     top: posted ? 'Posted to the group' : 'Bet placed',
-    hero: { big: `You: ${answerLine(side, asked.market.prob)}`, sub: `${placed ? gainLine(placed, asked.market.outcomes) : ''}\n${asked.market.question}` },
+    hero: { big: `You: ${answerWord(side, asked.market.outcomes)}`, sub: `${placed ? gainLine(placed, asked.market.outcomes) : ''}\n${asked.market.question}` },
     hint: 'tap: close',
   }
   if (mode === 'choices') return {
@@ -127,12 +130,18 @@ function drawAsk(q: Ask) {
   for (const [s, px, weight, level] of [['Polymarket says ', 24, 600, 200], [q.says, 52, 700, 255], [q.unit, 24, 600, 200]] as const) {
     type(px, weight); ink(level); ctx.fillText(s, x, 112); x += ctx.measureText(s).width
   }
-  // each answer sits next to the gesture that gives it, with the direction drawn
-  for (const [gesture, meaning, y, dir] of [['swipe up', 'more likely', 152, -1], ['swipe down', 'less likely', 188, 1]] as const) {
+  // each answer sits next to the gesture that gives it, with the direction drawn and what it pays
+  q.answers.forEach((a, i) => {
+    const y = 152 + 36 * i
+    const dir = i ? 1 : -1
     ink(255); ctx.beginPath(); ctx.moveTo(PAD + 10, y - 8 + 8 * dir); ctx.lineTo(PAD + 2, y - 8 - 6 * dir); ctx.lineTo(PAD + 18, y - 8 - 6 * dir); ctx.fill()
-    type(22, 500); ink(190); ctx.fillText(gesture, 38, y)
-    type(25, 700); ink(255); ctx.fillText(meaning, 178, y)
-  }
+    type(22, 500); ink(190); ctx.fillText(i ? 'swipe down' : 'swipe up', 38, y)
+    type(25, 700); ink(255)
+    const name = clip(a.name.toUpperCase(), 200)
+    ctx.fillText(name, 178, y)
+    const x = 178 + ctx.measureText(name).width + 14
+    type(21, 500); ink(200); ctx.fillText(clip(a.gain, W - PAD - x), x, y)
+  })
 }
 
 function drawList(l: List) {
@@ -239,7 +248,7 @@ async function send() {
     placed = done.position
     posted = Boolean(done.posted)
     if (!placed) return show('message', { big: 'No price on that side right now', sub: 'Nothing was bet' })
-    latest = `Last: ${answerLine(side, q.market.prob)}, ${q.market.title}`
+    latest = `Last: ${answerWord(side, q.market.outcomes)}, ${q.market.title}`
     show('sent')
   } catch {
     show('message', { big: 'The bet did not go through', sub: 'The league server did not answer' })
@@ -358,7 +367,7 @@ const notice = (big: string, question: string, sub: string) => {
   latest = `${big}: ${question}`
   if (calm()) show('message', { big, sub: `${sub}\n${question}` })
 }
-on('counter', c => notice(`${c.name} is ${c.same ? 'with you' : 'against you'}`, c.question, `${lean(c.side)}, $${c.stake} play money`))
+on('counter', c => notice(`${c.name} is ${c.same ? 'with you' : 'against you'}`, c.question, `${c.answer}, $${c.stake} play money`))
 on('settled', s => notice(s.pnl == null ? s.text : s.pnl >= 0 ? `You won $${s.pnl}` : `You lost $${-s.pnl}`, s.question, s.text))
 
 const preset = new URLSearchParams(location.search).get('say')

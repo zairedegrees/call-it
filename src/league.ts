@@ -1,7 +1,7 @@
 export const START = 1000
 export const STAKE = 10 // every answer puts the same amount down: nobody has to size a bet
 
-// YES: more likely than Polymarket says (the first outcome is bought). NO: less likely (the second one is).
+// YES: the first outcome is bought. NO: the second one is.
 export type Side = 'YES' | 'NO'
 export type Quote = { bid: number; ask: number; outcome?: Side }
 export type Position = { player: string; name: string; side: Side; price: number; stake: number; shares: number }
@@ -17,11 +17,13 @@ export const sideName = (side: Side, outcomes?: string[]) =>
 export type League = { chatId?: number; wearer?: string; names: Record<string, string>; cash: Record<string, number>; calls: Call[] }
 
 export const cashOf = (l: League, player: string) => l.cash[player] ?? START
+// What a side costs now: YES is bought at the ask, NO at what is left above the bid.
+export const priceOf = (side: Side, q: { bid: number; ask: number }) => (side === 'YES' ? q.ask : 1 - q.bid)
 
 // One position per player per call. Null when the player is already in, the call is settled, or they cannot stake $1.
 export function join(l: League, call: Call, player: string, name: string, side: Side, q: Quote, stake: number): Position | null {
   if (call.outcome || call.positions.some(p => p.player === player)) return null
-  const price = side === 'YES' ? q.ask : 1 - q.bid
+  const price = priceOf(side, q)
   const amount = Math.min(Math.round(stake), Math.floor(cashOf(l, player)))
   if (amount < 1 || price <= 0 || price >= 1) return null
   const position: Position = { player, name, side, price, stake: amount, shares: amount / price }
