@@ -2,10 +2,10 @@
 // ponytail: one wearer, one group, JSON file, long polling. Add pairing codes, a database and a webhook to host it for strangers.
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { cashOf, join, settle, sideName, standings, worth, type Call, type League, type Quote, type Side } from '../src/league.ts'
-import { betLine, details, flat, pct, resolved, stakeLine, what } from '../src/words.ts'
+import { join, settle, sideName, STAKE, standings, worth, type Call, type League, type Position, type Quote, type Side } from '../src/league.ts'
+import { betLine, details, lean, pct, resolved, tight, what } from '../src/words.ts'
+import { findMarkets, type Market } from '../src/polymarket.ts'
 import { transcribe } from './speech.ts'
-import { pickMarkets, warm } from './pick.ts'
 
 try { process.loadEnvFile('.env.local') } catch { /* no env file: dry run */ }
 const TOKEN = process.env.TELEGRAM_BOT_TOKEN
@@ -20,7 +20,7 @@ const league: League = (() => {
 })()
 const save = () => { mkdirSync('.data', { recursive: true }); writeFileSync(FILE, JSON.stringify(league, null, 2)) }
 
-const money =(n: number) => `${n < 0 ? '-' : '+'}$${Math.abs(n)}`
+const money = (n: number) => `${n < 0 ? '-' : '+'}$${Math.abs(n)}`
 const wearerId = () => league.wearer ?? GLASSES
 const wearerName = () => league.names[wearerId()] ?? 'Glasses'
 
@@ -45,23 +45,32 @@ async function quote(marketId: string): Promise<Quote & { last: number; ends: st
   }
 }
 
-// The card is one message for the whole group: it stays in plain words. Market numbers live behind Details.
+// The questions a search offered, kept so a button only has to carry an id.
+const offered = new Map<string, Market>()
+async function search(words: string) {
+  const found = await findMarkets(words)
+  for (const m of found) offered.set(m.id, m)
+  return found
+}
+const asking = (m: Market) => `${m.question}\nPolymarket says ${pct(m.prob)}${what(m.outcomes)}.`
+
+// The card is one message for the whole group, in plain words. Market numbers live behind Details.
+const sentence = (c: Call) => (c.question ?? c.title).replace('\n> ', ': ') // calls stored before questions were kept have a title only
 function card(c: Call) {
-  const line =(p: Call['positions'][number]) => !c.outcome ? betLine(p, c.outcomes, false, c.title)[0]
-    : `${stakeLine(p, c.outcomes, false, c.title)}${p.side === c.outcome ? `, won $${Math.round(p.shares - p.stake)}` : ', lost'}`
+  const line = (p: Position) => !c.outcome ? betLine(p, c.outcomes)
+    : `${lean(p.side)}, ${p.side === c.outcome ? `won $${Math.round(p.shares - p.stake)}` : `lost $${p.stake}`}`
   return [
-    ...(c.claim ? [`${c.by || 'Claim'}: "${c.claim}"`, ''] : []),
-    `${wearerName()} says ${pct(c.you)}${what(c.outcomes)}. Polymarket says ${pct(c.marketProb)}.`,
-    flat(c.title),
+    `${c.by ? `${c.by} asked` : `${wearerName()} asks`}: ${sentence(c)}`,
+    `Polymarket said ${pct(c.marketProb)}${what(c.outcomes)}.`,
     '',
     ...c.positions.map(p => `${p.name}: ${line(p)}`),
     '',
-    c.outcome ? `${resolved(sideName(c.outcome, c.outcomes), false)}.` : 'Play money, real Polymarket percentages.',
+    c.outcome ? `${resolved(c.outcome, c.outcomes)}.` : 'Play money, real Polymarket percentages. What do you say?',
   ].join('\n')
 }
 const buttons = (c: Call) => (c.outcome ? { inline_keyboard: [] } : {
   inline_keyboard: [
-    [{ text: 'Take the other side', callback_data: `o:${c.id}` }, { text: `I'm with ${wearerName()}`, callback_data: `s:${c.id}` }],
+    [{ text: 'More likely', callback_data: `y:${c.id}` }, { text: 'Less likely', callback_data: `n:${c.id}` }],
     [{ text: 'Details', callback_data: `d:${c.id}` }],
   ],
 })
@@ -81,20 +90,19 @@ async function table() {
       save()
       await redraw(c)
       const mine = c.positions.find(p => p.player === wearerId())
-      push('settled', { title: c.title, outcome: sideName(outcome, c.outcomes), pnl: mine ? Math.round((mine.side === outcome ? mine.shares : 0) - mine.stake) : null })
+      push('settled', { question: sentence(c), text: resolved(outcome, c.outcomes), pnl: mine ? Math.round((mine.side === outcome ? mine.shares : 0) - mine.stake) : null })
     }
   }
   return standings(league, quotes)
 }
 const board = (rows: Awaited<ReturnType<typeof table>>) =>
-  rows.length ? ['League (play money)',...rows.map((r, i) => `${i + 1}. ${r.name}  ${money(r.pnl)}`)].join('\n') : 'No positions yet.'
+  rows.length ? ['League (play money)', ...rows.map((r, i) => `${i + 1}. ${r.name}  ${money(r.pnl)}`)].join('\n') : 'No positions yet.'
 
 async function snapshot() {
   const rows = await table()
   const rank = rows.findIndex(r => r.player === wearerId())
   return {
     rank: rank + 1, of: rows.length, pnl: rows[rank]?.pnl ?? 0, open: league.calls.filter(c => !c.outcome).length,
-    cash: Math.round(cashOf(league, wearerId())),
     rows: rows.slice(0, 5).map(r => ({ name: r.name, pnl: r.pnl, me: r.player === wearerId() })),
   }
 }
@@ -103,48 +111,71 @@ const clients = new Set<ServerResponse>()
 const push = (type: string, data: unknown) => { for (const res of clients) res.write(`event: ${type}\ndata: ${JSON.stringify(data)}\n\n`) }
 const pushState = async () => push('state', await snapshot())
 
-type Opening = { claim: string; by: string; you: number; market: { id: string; title: string; outcomes?: string[]; bid: number; ask: number; prob: number }; ticket: { side: Side; stake: number } }
-async function open(o: Opening) {
-  const call: Call = { id: league.calls.length + 1, marketId: o.market.id, title: o.market.title, outcomes: o.market.outcomes, claim: o.claim, by: o.by, marketProb: o.market.prob, you: o.you, positions: [] }
-  if (!join(league, call, wearerId(), wearerName(), o.ticket.side, o.market, o.ticket.stake)) return null
-  league.calls.push(call)
-  if (league.chatId) call.messageId = (await tg('sendMessage', { chat_id: league.chatId, text: card(call), reply_markup: buttons(call) }))?.message_id
-  save()
-  await pushState()
-  return call
+// /call and a few words: the bot offers up to three questions, and whoever taps one sends it to the glasses.
+async function called(chatId: number, from: string, words: string) {
+  if (!words) return void await tg('sendMessage', { chat_id: chatId, text: 'Add a few words after /call, like /call arsenal league.' })
+  const found = await search(words)
+  if (!found.length) return void await tg('sendMessage', { chat_id: chatId, text: `No Polymarket question found for "${words}". Try other words.` })
+  await tg('sendMessage', {
+    chat_id: chatId, text: `${from}, which question?`,
+    reply_markup: { inline_keyboard: found.map(m => [{ text: `${m.title} · ${pct(m.prob)}${what(m.outcomes)}`, callback_data: `q:${m.id}` }]) },
+  })
+  return found
 }
 
-async function counter(callId: number, player: string, name: string, same: boolean) {
+// The list of questions becomes the question itself, waiting for the wearer; their answer will turn it into the card.
+async function picked(marketId: string, from: string, messageId?: number) {
+  const market = offered.get(marketId)
+  if (!market) return 'That list is too old. Send /call again.'
+  if (messageId && league.chatId) await tg('editMessageText', { chat_id: league.chatId, message_id: messageId, text: `${from} asks: ${asking(market)}\n\nWaiting for ${wearerName()}...` })
+  push('question', { from, market, messageId })
+  return `Sent to ${wearerName()}'s glasses.`
+}
+
+// The wearer's answer opens the call, at the price of this very moment.
+type Answer = { market: Market; side: Side; by: string; messageId?: number }
+async function answer(a: Answer) {
+  const q = await quote(a.market.id)
+  const call: Call = {
+    id: league.calls.length + 1, marketId: a.market.id, title: a.market.title, question: a.market.question, outcomes: a.market.outcomes,
+    by: a.by, marketProb: tight(q.bid, q.ask) ? (q.bid + q.ask) / 2 : a.market.prob, positions: [],
+  }
+  const position = join(league, call, wearerId(), wearerName(), a.side, q, STAKE)
+  if (!position) return { posted: false }
+  league.calls.push(call)
+  if (league.chatId) {
+    call.messageId = a.messageId
+    if (a.messageId) await redraw(call)
+    else call.messageId = (await tg('sendMessage', { chat_id: league.chatId, text: card(call), reply_markup: buttons(call) }))?.message_id
+  }
+  save()
+  await pushState()
+  return { posted: Boolean(league.chatId && call.messageId != null), position }
+}
+
+async function counter(callId: number, player: string, name: string, side: Side) {
   const call = league.calls.find(c => c.id === callId)
-  if (!call) return 'That call is gone.'
-  const opener = call.positions[0]
-  const side: Side = same === (opener.side === 'YES') ? 'YES' : 'NO'
-  const position = join(league, call, player, name, side, await quote(call.marketId), opener.stake)
+  if (!call) return 'That question is gone.'
+  const position = join(league, call, player, name, side, await quote(call.marketId), STAKE)
   if (!position) {
     if (call.outcome) return 'Already resolved.'
     return call.positions.some(p => p.player === player) ? 'You are already in on this one.' : 'No price on that side right now.'
   }
   save()
   await redraw(call)
-  const label = sideName(side, call.outcomes)
-  push('counter', { name, side: label, stake: position.stake, price: position.price, shares: position.shares, title: call.title, same, against: sideName(opener.side, call.outcomes) })
+  push('counter', { name, side, stake: position.stake, question: sentence(call), same: side === call.positions[0].side })
   await pushState()
-  return `You're in: ${betLine(position, call.outcomes, false, call.title)[0]}`
+  return `You're in: ${betLine(position, call.outcomes)}`
 }
 
 // What the Details button shows, to the one person who pressed it.
 async function detailsOf(callId: number, player: string) {
   const call = league.calls.find(c => c.id === callId)
-  if (!call) return 'That call is gone.'
+  if (!call) return 'That question is gone.'
   if (call.outcome) return `Resolved ${sideName(call.outcome, call.outcomes)}.`
   const q = await quote(call.marketId)
   const p = call.positions.find(x => x.player === player)
   return details({ ...q, outcomes: call.outcomes, mine: p && { side: p.side, shares: p.shares, price: p.price, worth: worth(p, q) } })
-}
-
-function claimed(from: string, raw: string) {
-  const text = raw.replace(/^\/call(@\w+)?\s*/, '').trim()
-  if (text && !text.startsWith('/')) push('claim', { from, text })
 }
 
 async function handle(u: any) {
@@ -157,18 +188,22 @@ async function handle(u: any) {
       league.chatId = m.chat.id
       league.names[who] = m.from.first_name
       save()
-      await tg('sendMessage', { chat_id: m.chat.id, text: `${m.from.first_name}'s glasses are in. Say something bold in here, or /call a claim.` })
+      await tg('sendMessage', { chat_id: m.chat.id, text: `${m.from.first_name}'s glasses are in. Ask them something: /call and a few words, like /call arsenal league.` })
       await pushState()
     } else if (m.chat.id !== league.chatId) return
     else if (command === '/league') await tg('sendMessage', { chat_id: m.chat.id, text: board(await table()) })
-    else claimed(m.from.first_name, m.text)
+    else if (command === '/call') await called(m.chat.id, m.from.first_name, m.text.replace(/^\/call(@\w+)?\s*/, '').trim())
   }
   const q = u.callback_query
   if (q?.data) {
     const [kind, id] = q.data.split(':')
     const who = String(q.from.id)
     // always answer: an unanswered button keeps spinning on the presser's phone
-    const text = await (kind === 'd' ? detailsOf(Number(id), who) : counter(Number(id), who, q.from.first_name, kind === 's'))
+    // cards posted before the buttons said "more" and "less" still carry "same side as the wearer" (s) and "other side" (o)
+    const opener = league.calls.find(c => c.id === Number(id))?.positions[0]?.side ?? 'YES'
+    const side: Side = kind === 'y' || (kind === 's') === (opener === 'YES') && kind !== 'n' ? 'YES' : 'NO'
+    const text = await (kind === 'q' ? picked(id, q.from.first_name, q.message?.message_id)
+      : kind === 'd' ? detailsOf(Number(id), who) : counter(Number(id), who, q.from.first_name, side))
       .catch(e => { console.error('button failed:', String(e)); return 'Polymarket is unreachable right now.' })
     await tg('answerCallbackQuery', { callback_query_id: q.id, text, show_alert: kind === 'd' })
   }
@@ -210,12 +245,16 @@ createServer(async (req, res) => {
     }
     const body = req.method === 'POST' ? JSON.parse((await bytes(req)).toString() || '{}') : {}
     let out: unknown
-    if (path === '/position' && req.method === 'POST') out = { posted: Boolean((await open(body))?.messageId != null && league.chatId) }
-    else if (path === '/markets' && req.method === 'POST') out = { markets: await pickMarkets(String(body.claim ?? '')) }
-    else if (path === '/league') out = { text: board(await table()) }
+    if (path === '/search' && req.method === 'POST') out = { markets: await search(String(body.words ?? '')) }
+    else if (path === '/answer' && req.method === 'POST') out = await answer(body)
+    else if (path === '/skip' && req.method === 'POST') {
+      if (body.messageId && league.chatId) await tg('editMessageText', { chat_id: league.chatId, message_id: body.messageId, text: `${wearerName()} passed on: ${body.question}` })
+      out = { ok: true }
+    } else if (path === '/league') out = { text: board(await table()) }
     // Local stand-ins for Telegram, used to test without a bot token.
-    else if (path === '/dev/claim' && req.method === 'POST') out = (claimed(body.from, body.text), { ok: true })
-    else if (path === '/dev/counter' && req.method === 'POST') out = { text: await counter(body.callId, body.player, body.name, Boolean(body.same)) }
+    else if (path === '/dev/call' && req.method === 'POST') out = { markets: await called(league.chatId ?? 1, body.from, body.words) }
+    else if (path === '/dev/pick' && req.method === 'POST') out = { text: await picked(body.marketId, body.from, body.messageId) }
+    else if (path === '/dev/counter' && req.method === 'POST') out = { text: await counter(body.callId, body.player, body.name, body.side) }
     else if (path === '/dev/details' && req.method === 'POST') out = { text: await detailsOf(body.callId, body.player) }
     else return void res.writeHead(404).end()
     res.setHeader('content-type', 'application/json')
@@ -230,4 +269,3 @@ createServer(async (req, res) => {
 setInterval(() => pushState().catch(e => console.error('refresh failed:', String(e))), 60_000)
 
 if (TOKEN) poll()
-warm()

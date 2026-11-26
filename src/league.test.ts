@@ -4,7 +4,7 @@ const check = (label: string, ok: boolean) => { if (!ok) throw new Error(`FAIL $
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-9
 
 const league: League = { names: {}, cash: {}, calls: [] }
-const call: Call = { id: 1, marketId: 'm', title: 'Arsenal', claim: 'Arsenal wins', by: 'Lea', marketProb: 0.735, you: 0.64, positions: [] }
+const call: Call = { id: 1, marketId: 'm', title: 'Arsenal', question: 'Will Arsenal win?', by: 'Lea', marketProb: 0.735, positions: [] }
 league.calls.push(call)
 const book = { bid: 0.73, ask: 0.74 }
 

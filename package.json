@@ -1,5 +1,5 @@
 {
-  "name": "evenhub-minimal",
+  "name": "call-it",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "pack": "npm run build && evenhub pack app.json dist",
     "simulate": "evenhub-simulator http://localhost:5173",
-    "test": "node --experimental-strip-types src/bet.test.ts && node --experimental-strip-types src/league.test.ts && node --experimental-strip-types src/words.test.ts && node --experimental-strip-types src/polymarket.test.ts && node --experimental-strip-types server/speech.test.ts && node --experimental-strip-types server/pick.test.ts",
+    "test": "node --experimental-strip-types src/league.test.ts && node --experimental-strip-types src/words.test.ts && node --experimental-strip-types src/polymarket.test.ts && node --experimental-strip-types server/speech.test.ts",
     "server": "node --experimental-strip-types server/index.ts",
     "stt": "whisper-server -m .data/stt/ggml-large-v3-turbo-q5_0.bin --host 127.0.0.1 --port 8178 -l auto"
   },

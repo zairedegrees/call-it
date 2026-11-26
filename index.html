@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no" />
-    <title>Heads Up</title>
+    <title>Call It</title>
     <style>
       html, body {
         margin: 0;
@@ -24,25 +24,20 @@
       #glasses pre { border: 0; margin: 0; padding: 4px 0; }
       #glasses canvas { display: block; width: 100%; }
       kbd { border: 1px solid #555; border-radius: 4px; padding: 0 5px; }
-      .switch { display: flex; align-items: baseline; gap: 8px; margin: 12px 0; cursor: pointer; }
-      .switch input { flex: none; width: 16px; height: 16px; margin: 0; padding: 0; accent-color: #3d3; translate: 0 2px; }
       :focus-visible { outline: 2px solid #3d3; outline-offset: 2px; }
       .dim { color: #999; }
     </style>
   </head>
   <body>
     <div id="app">
-      <strong>Everything you hear has a price</strong>
-      <p class="dim">Play-money bets on Polymarket's live percentages. Hold the temple while someone makes a claim, or type it here.</p>
-      <form id="claim-form">
-        <input id="claim" placeholder="Type a claim, e.g. the Fed will not cut in December" autocomplete="off" />
-        <button>Price it</button>
+      <strong>Your group asks, your glasses answer</strong>
+      <p class="dim">A play-money league on Polymarket's live percentages. A friend sends <kbd>/call</kbd> and a few words in the Telegram group, or you hold the temple and say them. Type them here to try without a microphone.</p>
+      <form id="words-form">
+        <input id="words" placeholder="A few words, e.g. arsenal league" autocomplete="off" />
+        <button>Find</button>
       </form>
-      <p class="dim"><kbd>↑</kbd> <kbd>↓</kbd> more or less likely · <kbd>Enter</kbd> tap: next, close · <kbd>Space</kbd> hold: bet, listen</p>
-      <label class="switch"><input type="checkbox" id="pro" /> Pro numbers <span class="dim">prices in cents, shares and the book instead of plain words</span></label>
+      <p class="dim"><kbd>↑</kbd> <kbd>↓</kbd> swipe: more or less likely, choose · <kbd>Enter</kbd> tap: skip, open, undo, close · <kbd>Space</kbd> hold: speak</p>
       <div id="glasses"><pre id="m-top"></pre><pre id="m-line"></pre></div>
-      <pre id="ledger" class="dim"></pre>
-      <button id="reset">Reset play-money account</button>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

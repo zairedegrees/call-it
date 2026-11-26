@@ -1,13 +1,14 @@
-import type { Ticket } from './bet.ts'
-
 export const START = 1000
+export const STAKE = 10 // every answer puts the same amount down: nobody has to size a bet
 
+// YES: more likely than Polymarket says (the first outcome is bought). NO: less likely (the second one is).
 export type Side = 'YES' | 'NO'
 export type Quote = { bid: number; ask: number; outcome?: Side }
-export type Position = Ticket & { player: string; name: string }
+export type Position = { player: string; name: string; side: Side; price: number; stake: number; shares: number }
+// by: who asked the question in the group, empty when the wearer found it. marketProb: Polymarket's number when it was answered.
 export type Call = {
-  id: number; marketId: string; title: string; claim: string; by: string; outcomes?: string[]
-  marketProb: number; you: number; positions: Position[]; messageId?: number; outcome?: Side
+  id: number; marketId: string; title: string; question?: string; by: string; outcomes?: string[]
+  marketProb: number; positions: Position[]; messageId?: number; outcome?: Side
 }
 
 // YES/NO are the first and second outcome; markets like "Up or Down" or "PSG vs Inter" show their own names.
