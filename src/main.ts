@@ -4,7 +4,7 @@ import {
 } from '@evenrealities/even_hub_sdk'
 import type { Market } from './polymarket.ts'
 import { STAKE, type Position, type Side } from './league.ts'
-import { answerWord, gainLine, offerLine, pct, what } from './words.ts'
+import { answerWord, gainLine, money, offerLine, pct, what } from './words.ts'
 
 // The glasses do two things. Answer a question with one swipe: yes or no, each shown with what it pays.
 // And find a question: hold, say a few words, pick one of three. Everything else happens in the Telegram group.
@@ -29,7 +29,7 @@ const TILES = [[0, 0, 56], [288, 0, 56], [0, 56, 144], [288, 56, 144]]
 
 let mode: Mode = 'idle'
 let standing: Standing | undefined // league table pushed by the server
-let note: () => Card = () => ({ big: '' }) // read at draw time
+let note: Card = { big: '' } // what a busy screen or a notice says
 let heard = '' // the words the choices were found for
 let choices: Market[] = []
 let at = 0
@@ -42,7 +42,6 @@ let latest = '' // the last thing that happened, kept on the standings once its 
 let timer: number | undefined
 let pcm: Uint8Array[] = []
 
-const money = (n: number) => `${n < 0 ? '-' : n > 0 ? '+' : ''}$${Math.abs(n)}`
 const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 3)}...` : s)
 
 function view(): Screen {
@@ -70,8 +69,8 @@ function view(): Screen {
     hint: 'swipe: choose   tap: open',
   }
   if (mode === 'listening') return { top: ' ', hero: { big: 'Listening...', sub: 'Say a few words, then release' }, hint: 'release: find the question' }
-  if (mode === 'busy') return { top: ' ', hero: note(), hint: ' ' }
-  if (mode === 'message') return { top: ' ', hero: note(), hint: 'tap: close' }
+  if (mode === 'busy') return { top: ' ', hero: note, hint: ' ' }
+  if (mode === 'message') return { top: ' ', hero: note, hint: 'tap: close' }
   return {
     top: standing ? `Play money league   ${standing.open} open bet${standing.open === 1 ? '' : 's'}` : ' ',
     hero: standing?.rows.length ? { ...standing, last: latest }
@@ -223,9 +222,9 @@ const render = () => (queue = queue.then(async () => {
   console.log('view', JSON.stringify({ mode, side, ...s }))
 }).catch(e => console.error('render failed', String(e)))) // one failed draw must not freeze the screen for good
 
-function show(next: Mode, card: Card | (() => Card) = { big: '' }) {
+function show(next: Mode, card: Card = { big: '' }) {
   mode = next
-  note = typeof card === 'function' ? card : () => card
+  note = card
   clearTimeout(timer)
   if (next === 'sending') timer = window.setTimeout(send, GRACE_MS)
   if (next === 'sent' || next === 'message') timer = window.setTimeout(onward, LINGER_MS)

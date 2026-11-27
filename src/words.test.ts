@@ -1,4 +1,4 @@
-import { answerWord, betLine, details, ends, gainLine, offerLine, resolved, what } from './words.ts'
+import { answerWord, betLine, details, ends, gainLine, money, offerLine, resolved, what } from './words.ts'
 
 function check(name: string, ok: boolean) {
   if (!ok) throw new Error(`FAIL ${name}`)
@@ -18,6 +18,7 @@ check('the gain names the money, the profit and what has to happen', gainLine(le
 check('a card line says the answer, the stake, the profit and the condition', betLine(more) === 'Yes, $10, $4 profit if it happens' && betLine(less) === "No, $10, $27 profit if it doesn't happen")
 check('on a question with named outcomes the name is the answer', betLine(less, teams) === '76ers, $10, $27 profit' && gainLine(less, teams) === "$10 play money, $27 profit if it's 76ers" && what(teams) === ' Heat')
 check('a profit under a dollar keeps its cents', gainLine({ side: 'YES', stake: 10, shares: 10 / 0.97 }).includes('$0.31 profit'))
+check('the standings sign a profit and a loss, and leave zero bare', money(4) === '+$4' && money(-10) === '-$10' && money(0) === '$0')
 check('a resolution in plain words', resolved('NO') === "It didn't happen" && resolved('YES') === 'It happened' && resolved('NO', teams) === "It's 76ers")
 for (const said of [answerWord('NO'), offerLine('YES', { bid: 0.5, ask: 0.51 }, 10), gainLine(less), betLine(more), betLine(less, teams), resolved('NO'), resolved('YES', teams)])
   check(`plain words only: ${said}`, !JARGON.test(said))

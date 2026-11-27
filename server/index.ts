@@ -3,13 +3,14 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, settle, sideName, STAKE, standings, worth, type Call, type League, type Position, type Quote, type Side } from '../src/league.ts'
-import { answerWord, betLine, details, pct, profit, resolved, tight, what } from '../src/words.ts'
+import { answerWord, betLine, details, money, pct, profit, resolved, tight, what } from '../src/words.ts'
 import { findMarkets, type Market } from '../src/polymarket.ts'
 import { transcribe } from './speech.ts'
 
 try { process.loadEnvFile('.env.local') } catch { /* no env file: dry run */ }
 const TOKEN = process.env.TELEGRAM_BOT_TOKEN
 const PORT = Number(process.env.PORT ?? 8787)
+const HOST = process.env.LEAGUE_HOST ?? '127.0.0.1' // this machine only; 0.0.0.0 lets a phone on the same network reach it
 const FILE = process.env.LEAGUE_FILE ?? '.data/league.json'
 const GAMMA = 'https://gamma-api.polymarket.com'
 const STT = process.env.STT_URL ?? 'http://127.0.0.1:8178' // whisper-server, started by `npm run stt`
@@ -20,7 +21,6 @@ const league: League = (() => {
 })()
 const save = () => { mkdirSync('.data', { recursive: true }); writeFileSync(FILE, JSON.stringify(league, null, 2)) }
 
-const money = (n: number) => `${n < 0 ? '-' : '+'}$${Math.abs(n)}`
 const wearerId = () => league.wearer ?? GLASSES
 const wearerName = () => league.names[wearerId()] ?? 'Glasses'
 
@@ -35,7 +35,7 @@ async function tg(method: string, body: object): Promise<any> {
   return data.result
 }
 
-// Markets a test run has closed itself, with the outcome it named (/dev/close, dry run only).
+// Markets a test run has closed itself, with the outcome it named (/dev/close).
 const closed = new Map<string, Side>()
 // ponytail: a closed market counts as resolved to its leading outcome; read umaResolutionStatus if disputes ever matter
 async function quote(marketId: string): Promise<Quote & { last: number; ends: string; volume: number }> {
@@ -57,12 +57,11 @@ async function search(words: string) {
 const asking = (m: Market) => `${m.question}\nPolymarket says ${pct(m.prob)}${what(m.outcomes)}.`
 
 // The card is one message for the whole group, in plain words. Market numbers live behind Details.
-const sentence = (c: Call) => (c.question ?? c.title).replace('\n> ', ': ') // calls stored before questions were kept have a title only
 function card(c: Call) {
   const line = (p: Position) => !c.outcome ? betLine(p, c.outcomes)
     : `${answerWord(p.side, c.outcomes)}, ${p.side === c.outcome ? `won $${profit(p)}` : `lost $${p.stake}`}`
   return [
-    `${c.by ? `${c.by} asked` : `${wearerName()} asks`}: ${sentence(c)}`,
+    `${c.by ? `${c.by} asked` : `${wearerName()} asks`}: ${c.question}`,
     `Polymarket said ${pct(c.marketProb)}${what(c.outcomes)}.`,
     '',
     ...c.positions.map(p => `${p.name}: ${line(p)}`),
@@ -92,7 +91,7 @@ async function table() {
       save()
       await redraw(c)
       const mine = c.positions.find(p => p.player === wearerId())
-      push('settled', { question: sentence(c), text: resolved(outcome, c.outcomes), pnl: mine ? (mine.side === outcome ? Number(profit(mine)) : -mine.stake) : null })
+      push('settled', { question: c.question, text: resolved(outcome, c.outcomes), pnl: mine ? (mine.side === outcome ? Number(profit(mine)) : -mine.stake) : null })
     }
   }
   return standings(league, quotes)
@@ -165,7 +164,7 @@ async function counter(callId: number, player: string, name: string, side: Side)
   }
   save()
   await redraw(call)
-  push('counter', { name, side, answer: answerWord(side, call.outcomes), stake: position.stake, question: sentence(call), same: side === call.positions[0].side })
+  push('counter', { name, side, answer: answerWord(side, call.outcomes), stake: position.stake, question: call.question, same: side === call.positions[0].side })
   await pushState()
   return `You're in: ${betLine(position, call.outcomes)}`
 }
@@ -185,6 +184,8 @@ async function handle(u: any) {
   if (m?.text && !m.from.is_bot) {
     const who = String(m.from.id)
     const command = m.text.split(/[\s@]/)[0]
+    // One group per server: the first /glasses links it, and no other chat is listened to after that.
+    if (league.chatId ? m.chat.id !== league.chatId : command !== '/glasses') return
     if (command === '/glasses') {
       league.wearer = who
       league.chatId = m.chat.id
@@ -192,8 +193,7 @@ async function handle(u: any) {
       save()
       await tg('sendMessage', { chat_id: m.chat.id, text: `${m.from.first_name}'s glasses are in. Ask them something: /call and a few words, like /call arsenal league.` })
       await pushState()
-    } else if (m.chat.id !== league.chatId) return
-    else if (command === '/league') await tg('sendMessage', { chat_id: m.chat.id, text: board(await table()) })
+    } else if (command === '/league') await tg('sendMessage', { chat_id: m.chat.id, text: board(await table()) })
     else if (command === '/call') await called(m.chat.id, m.from.first_name, m.text.replace(/^\/call(@\w+)?\s*/, '').trim())
   }
   const q = u.callback_query
@@ -201,11 +201,8 @@ async function handle(u: any) {
     const [kind, id] = q.data.split(':')
     const who = String(q.from.id)
     // always answer: an unanswered button keeps spinning on the presser's phone
-    // cards posted before the buttons said "more" and "less" still carry "same side as the wearer" (s) and "other side" (o)
-    const opener = league.calls.find(c => c.id === Number(id))?.positions[0]?.side ?? 'YES'
-    const side: Side = kind === 'y' || (kind === 's') === (opener === 'YES') && kind !== 'n' ? 'YES' : 'NO'
     const text = await (kind === 'q' ? picked(id, q.from.first_name, q.message?.message_id)
-      : kind === 'd' ? detailsOf(Number(id), who) : counter(Number(id), who, q.from.first_name, side))
+      : kind === 'd' ? detailsOf(Number(id), who) : counter(Number(id), who, q.from.first_name, kind === 'y' ? 'YES' : 'NO'))
       .catch(e => { console.error('button failed:', String(e)); return 'Polymarket is unreachable right now.' })
     await tg('answerCallbackQuery', { callback_query_id: q.id, text, show_alert: kind === 'd' })
   }
@@ -253,13 +250,15 @@ createServer(async (req, res) => {
       if (body.messageId && league.chatId) await tg('editMessageText', { chat_id: league.chatId, message_id: body.messageId, text: `${wearerName()} passed on: ${body.question}` })
       out = { ok: true }
     } else if (path === '/league') out = { text: board(await table()) }
-    // Local stand-ins for Telegram, used to test without a bot token.
+    // Local stand-ins for Telegram, only without a bot token: with one, they would post in the real group.
+    else if (path.startsWith('/dev/') && TOKEN) return void res.writeHead(404).end()
     else if (path === '/dev/call' && req.method === 'POST') out = { markets: await called(league.chatId ?? 1, body.from, body.words) }
     else if (path === '/dev/pick' && req.method === 'POST') out = { text: await picked(body.marketId, body.from, body.messageId) }
     else if (path === '/dev/counter' && req.method === 'POST') out = { text: await counter(body.callId, body.player, body.name, body.side) }
     else if (path === '/dev/details' && req.method === 'POST') out = { text: await detailsOf(body.callId, body.player) }
-    else if (path === '/dev/close' && req.method === 'POST' && !TOKEN) {
-      closed.set(String(body.marketId), body.outcome === 'YES' ? 'YES' : 'NO')
+    else if (path === '/dev/close' && req.method === 'POST') {
+      if (body.outcome !== 'YES' && body.outcome !== 'NO') return void res.writeHead(400).end()
+      closed.set(String(body.marketId), body.outcome)
       await pushState()
       out = { ok: true }
     }
@@ -270,7 +269,7 @@ createServer(async (req, res) => {
     console.error(`${path} failed:`, String(e))
     res.writeHead(500).end()
   }
-}).listen(PORT, () => console.log(`league server on :${PORT}, telegram ${TOKEN ? 'live' : 'dry run (no TELEGRAM_BOT_TOKEN in .env.local)'}`))
+}).listen(PORT, HOST, () => console.log(`league server on ${HOST}:${PORT}, telegram ${TOKEN ? 'live' : 'dry run (no TELEGRAM_BOT_TOKEN in .env.local)'}`))
 
 // Re-price open calls every minute: settles resolved markets and refreshes the standing on the glasses.
 setInterval(() => pushState().catch(e => console.error('refresh failed:', String(e))), 60_000)

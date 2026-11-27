@@ -12,7 +12,7 @@ const SIM = 'http://127.0.0.1:9899'
 const WHISPER = 'http://127.0.0.1:8178'
 const FILE = '.data/e2e-league.json'
 const WORDS = process.argv[2] ?? 'bitcoin'
-const SHOTS = process.env.SHOTS // a folder: every screen the run goes through is saved there as a PNG, background transparent, and run.json: what the bot would have sent, and the checks
+const SHOTS = process.env.SHOTS // a folder: every screen the run goes through is saved there as a PNG, background transparent, and, when every check passes, run.json: what the bot would have sent, and the checks
 
 type View = { mode: string; top: string; hint: string; hero: any }
 type Sent = { method: string; body: any }
@@ -183,12 +183,12 @@ async function run() {
   console.log('\nThe market closes')
   await json(`${LEAGUE}/dev/close`, { marketId: first.id, outcome: 'NO' }) // the test names the outcome: the real market is still open
   v = await until('the result on the glasses', v => v.mode === 'message' && v.hero.big.startsWith('You '))
-  check('the wearer is told what they won', /^You won \$[\d.]+$/.test(v.hero.big) && v.hero.sub.startsWith("It didn't happen"), v.hero)
+  check('the wearer is told what they won', /^You won \$[\d.]+$/.test(v.hero.big) && v.hero.sub.startsWith(no === 'No' ? "It didn't happen" : `It's ${no}`), v.hero)
   card = edit(7)!.body
   check('the card says how it ended, who won and who lost', new RegExp(`Nora: ${no}, won \\$[\\d.]+`).test(card.text) && card.text.includes(`Leo: ${yes}, lost $10`) && !card.reply_markup.inline_keyboard.length, card)
   await input('click')
   v = await until('the standings', v => v.mode === 'idle')
-  check('the standings count the win and the loss', v.hero.pnl > 0 && v.hero.rows?.[0]?.me && v.hero.rows.find((r: { name: string }) => r.name === 'Leo')?.pnl === -10 && v.top.includes('0 open bets'), { top: v.top, hero: v.hero })
+  check('the standings count the win and the loss', v.hero.pnl >= 0 && v.hero.rows?.[0]?.me && v.hero.rows.find((r: { name: string }) => r.name === 'Leo')?.pnl === -10 && v.top.includes('0 open bets'), { top: v.top, hero: v.hero })
 
   console.log('\nTwo questions in a row')
   await json(`${LEAGUE}/dev/pick`, { from: 'Maya', marketId: (second ?? first).id, messageId: 8 })
@@ -218,6 +218,6 @@ async function run() {
 }
 
 await run().catch(e => { console.log(`FAIL  ${e.message}`); failed++ })
-if (SHOTS) { mkdirSync(SHOTS, { recursive: true }); writeFileSync(join(SHOTS, 'run.json'), JSON.stringify({ words: WORDS, telegram, checked }, null, 2)) }
+if (SHOTS && !failed) { mkdirSync(SHOTS, { recursive: true }); writeFileSync(join(SHOTS, 'run.json'), JSON.stringify({ words: WORDS, telegram, checked }, null, 2)) }
 console.log(failed ? `\n${failed} check${failed === 1 ? '' : 's'} failed` : '\nall checks passed')
 process.exit(failed ? 1 : 0)

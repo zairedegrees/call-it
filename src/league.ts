@@ -7,7 +7,7 @@ export type Quote = { bid: number; ask: number; outcome?: Side }
 export type Position = { player: string; name: string; side: Side; price: number; stake: number; shares: number }
 // by: who asked the question in the group, empty when the wearer found it. marketProb: Polymarket's number when it was answered.
 export type Call = {
-  id: number; marketId: string; title: string; question?: string; by: string; outcomes?: string[]
+  id: number; marketId: string; title: string; question: string; by: string; outcomes?: string[]
   marketProb: number; positions: Position[]; messageId?: number; outcome?: Side
 }
 
