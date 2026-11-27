@@ -1,0 +1,21 @@
+{
+  "name": "call-it-video",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "manifest": "node manifest.mjs",
+    "studio": "node manifest.mjs && remotion studio src/index.ts",
+    "render": "node manifest.mjs && remotion render src/index.ts Main out/call-it.mp4",
+    "still": "node manifest.mjs && remotion still src/index.ts Main"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.547",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "remotion": "4.0.547"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "typescript": "^5.7.0"
+  }
+}

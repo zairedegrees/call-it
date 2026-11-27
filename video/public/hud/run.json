@@ -1,0 +1,278 @@
+{
+  "words": "bitcoin dip",
+  "telegram": [
+    {
+      "method": "sendMessage",
+      "body": {
+        "chat_id": 1,
+        "text": "Maya, which question?",
+        "reply_markup": {
+          "inline_keyboard": [
+            [
+              {
+                "text": "What price will Bitcoin hit in 2026?: ↓ 50,000 · 29%",
+                "callback_data": "q:1339767"
+              }
+            ],
+            [
+              {
+                "text": "What price will Bitcoin hit in November?: ↓ 50,000 · 3%",
+                "callback_data": "q:7074445"
+              }
+            ],
+            [
+              {
+                "text": "What price will Bitcoin hit in 2026?: ↓ 45,000 · 13%",
+                "callback_data": "q:701502"
+              }
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "method": "editMessageText",
+      "body": {
+        "chat_id": 1,
+        "message_id": 7,
+        "text": "Maya asks: Will Bitcoin dip to $50,000 by December 31, 2026?\nPolymarket says 29%.\n\nWaiting for Nora..."
+      }
+    },
+    {
+      "method": "editMessageText",
+      "body": {
+        "chat_id": 1,
+        "message_id": 7,
+        "text": "Maya asked: Will Bitcoin dip to $50,000 by December 31, 2026?\nPolymarket said 29%.\n\nNora: No, $10, $4 profit if it doesn't happen\n\nPlay money, real Polymarket percentages. What do you say?",
+        "reply_markup": {
+          "inline_keyboard": [
+            [
+              {
+                "text": "Yes",
+                "callback_data": "y:1"
+              },
+              {
+                "text": "No",
+                "callback_data": "n:1"
+              }
+            ],
+            [
+              {
+                "text": "Details",
+                "callback_data": "d:1"
+              }
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "method": "editMessageText",
+      "body": {
+        "chat_id": 1,
+        "message_id": 7,
+        "text": "Maya asked: Will Bitcoin dip to $50,000 by December 31, 2026?\nPolymarket said 29%.\n\nNora: No, $10, $4 profit if it doesn't happen\nLeo: Yes, $10, $24 profit if it happens\n\nPlay money, real Polymarket percentages. What do you say?",
+        "reply_markup": {
+          "inline_keyboard": [
+            [
+              {
+                "text": "Yes",
+                "callback_data": "y:1"
+              },
+              {
+                "text": "No",
+                "callback_data": "n:1"
+              }
+            ],
+            [
+              {
+                "text": "Details",
+                "callback_data": "d:1"
+              }
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "method": "editMessageText",
+      "body": {
+        "chat_id": 1,
+        "message_id": 7,
+        "text": "Maya asked: Will Bitcoin dip to $50,000 by December 31, 2026?\nPolymarket said 29%.\n\nNora: No, won $4\nLeo: Yes, lost $10\n\nIt didn't happen.",
+        "reply_markup": {
+          "inline_keyboard": []
+        }
+      }
+    },
+    {
+      "method": "editMessageText",
+      "body": {
+        "chat_id": 1,
+        "message_id": 8,
+        "text": "Maya asks: Will Bitcoin dip to $50,000 in November?\nPolymarket says 3%.\n\nWaiting for Nora..."
+      }
+    },
+    {
+      "method": "editMessageText",
+      "body": {
+        "chat_id": 1,
+        "message_id": 9,
+        "text": "Sam asks: Will Bitcoin dip to $45,000 by December 31, 2026?\nPolymarket says 13%.\n\nWaiting for Nora..."
+      }
+    },
+    {
+      "method": "editMessageText",
+      "body": {
+        "chat_id": 1,
+        "message_id": 8,
+        "text": "Nora passed on: Will Bitcoin dip to $50,000 in November?"
+      }
+    },
+    {
+      "method": "editMessageText",
+      "body": {
+        "chat_id": 1,
+        "message_id": 9,
+        "text": "Nora passed on: Will Bitcoin dip to $45,000 by December 31, 2026?"
+      }
+    },
+    {
+      "method": "sendMessage",
+      "body": {
+        "chat_id": 1,
+        "text": "No Polymarket question found for \"qzxv plomk wrtn\". Try other words."
+      }
+    }
+  ],
+  "checked": [
+    {
+      "label": "a few words give up to three questions and a way out",
+      "ok": true
+    },
+    {
+      "label": "each one shows Polymarket's percentage",
+      "ok": true
+    },
+    {
+      "label": "the question shows Polymarket's number and two answers with what each pays",
+      "ok": true
+    },
+    {
+      "label": "it says a swipe bets play money, and how to skip",
+      "ok": true
+    },
+    {
+      "label": "skipping a question found by words posts nothing",
+      "ok": true
+    },
+    {
+      "label": "/call finds one to three questions",
+      "ok": true
+    },
+    {
+      "label": "the bot asks which question, one button each",
+      "ok": true
+    },
+    {
+      "label": "the glasses show the question that was picked",
+      "ok": true
+    },
+    {
+      "label": "the group sees it waiting for the wearer",
+      "ok": true
+    },
+    {
+      "label": "the answer is said back, with a way to undo",
+      "ok": true
+    },
+    {
+      "label": "an answer undone posts nothing",
+      "ok": true
+    },
+    {
+      "label": "the glasses confirm the answer and what it pays",
+      "ok": true
+    },
+    {
+      "label": "the card names who asked, Polymarket's number and the wearer's answer",
+      "ok": true
+    },
+    {
+      "label": "the card offers both answers and Details",
+      "ok": true
+    },
+    {
+      "label": "the card says it is play money",
+      "ok": true
+    },
+    {
+      "label": "the friend is told what they get",
+      "ok": true
+    },
+    {
+      "label": "the wearer learns who is against them, and with which answer",
+      "ok": true
+    },
+    {
+      "label": "the card lists both players",
+      "ok": true
+    },
+    {
+      "label": "nobody answers the same question twice",
+      "ok": true
+    },
+    {
+      "label": "Details fits Telegram's 200 characters and shows the presser's own position",
+      "ok": true
+    },
+    {
+      "label": "the standings on the glasses list both players",
+      "ok": true
+    },
+    {
+      "label": "they count one open bet",
+      "ok": true
+    },
+    {
+      "label": "/league names both players",
+      "ok": true
+    },
+    {
+      "label": "the wearer is told what they won",
+      "ok": true
+    },
+    {
+      "label": "the card says how it ended, who won and who lost",
+      "ok": true
+    },
+    {
+      "label": "the standings count the win and the loss",
+      "ok": true
+    },
+    {
+      "label": "a question that arrives while another is on screen waits",
+      "ok": true
+    },
+    {
+      "label": "skipping tells the group",
+      "ok": true
+    },
+    {
+      "label": "words that match nothing say so in the group",
+      "ok": true
+    },
+    {
+      "label": "a list too old to pick from says so",
+      "ok": true
+    },
+    {
+      "label": "a silent recording gives no words",
+      "ok": true
+    },
+    {
+      "label": "spoken words come back as text",
+      "ok": true
+    }
+  ]
+}

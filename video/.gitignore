@@ -1,0 +1,8 @@
+node_modules/
+out/
+# footage, voice (mixed and as generated) and Telegram takes are large: kept out of git
+public/footage/
+public/vo/
+public/telegram/
+src/manifest.json
+vo-raw/
