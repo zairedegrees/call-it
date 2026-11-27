@@ -12,6 +12,7 @@ const SIM = 'http://127.0.0.1:9899'
 const WHISPER = 'http://127.0.0.1:8178'
 const FILE = '.data/e2e-league.json'
 const WORDS = process.argv[2] ?? 'bitcoin'
+const SHOTS = process.env.SHOTS // a folder: every screen the run goes through is saved there as a PNG, background transparent, and run.json: what the bot would have sent, and the checks
 
 type View = { mode: string; top: string; hint: string; hero: any }
 type Sent = { method: string; body: any }
@@ -25,7 +26,9 @@ async function json(url: string, body?: object) {
 }
 
 let failed = 0
+const checked: { label: string; ok: boolean }[] = []
 function check(label: string, ok: unknown, detail?: unknown) {
+  checked.push({ label, ok: Boolean(ok) })
   console.log(`${ok ? 'ok  ' : 'FAIL'}  ${label}${ok || detail === undefined ? '' : `\n      got: ${typeof detail === 'string' ? detail : JSON.stringify(detail)}`}`)
   if (!ok) failed++
 }
@@ -63,11 +66,18 @@ async function until(what: string, test: (v: View) => boolean, { ms = 20_000, nu
   const end = Date.now() + ms
   for (let i = 1; Date.now() < end; i++) {
     const last = (await views()).at(-1)
-    if (last && test(last)) return last
+    if (last && test(last)) { await shoot(last); return last }
     if (nudge && i % 5 === 0) await input(nudge)
     await sleep(300)
   }
   throw new Error(`timed out waiting for ${what}; the glasses show ${JSON.stringify((await views()).at(-1))}`)
+}
+let shots = 0
+async function shoot(v: View) {
+  if (!SHOTS) return
+  await sleep(400) // the drawn band reaches the display a moment after the view is logged
+  mkdirSync(SHOTS, { recursive: true })
+  writeFileSync(join(SHOTS, `${String(++shots).padStart(2, '0')}-${v.mode}.png`), Buffer.from(await (await fetch(`${SIM}/api/screenshot/glasses`)).arrayBuffer()))
 }
 const edit = (messageId: number) => telegram.findLast(t => t.method === 'editMessageText' && t.body.message_id === messageId)
 async function eventually<T>(read: () => T | undefined, ms = 4000) {
@@ -170,6 +180,16 @@ async function run() {
   const board = (await json(`${LEAGUE}/league`)).text
   check('/league names both players', board.includes('Nora') && board.includes('Leo'), board)
 
+  console.log('\nThe market closes')
+  await json(`${LEAGUE}/dev/close`, { marketId: first.id, outcome: 'NO' }) // the test names the outcome: the real market is still open
+  v = await until('the result on the glasses', v => v.mode === 'message' && v.hero.big.startsWith('You '))
+  check('the wearer is told what they won', /^You won \$[\d.]+$/.test(v.hero.big) && v.hero.sub.startsWith("It didn't happen"), v.hero)
+  card = edit(7)!.body
+  check('the card says how it ended, who won and who lost', new RegExp(`Nora: ${no}, won \\$[\\d.]+`).test(card.text) && card.text.includes(`Leo: ${yes}, lost $10`) && !card.reply_markup.inline_keyboard.length, card)
+  await input('click')
+  v = await until('the standings', v => v.mode === 'idle')
+  check('the standings count the win and the loss', v.hero.pnl > 0 && v.hero.rows?.[0]?.me && v.hero.rows.find((r: { name: string }) => r.name === 'Leo')?.pnl === -10 && v.top.includes('0 open bets'), { top: v.top, hero: v.hero })
+
   console.log('\nTwo questions in a row')
   await json(`${LEAGUE}/dev/pick`, { from: 'Maya', marketId: (second ?? first).id, messageId: 8 })
   await until('the next question', v => v.mode === 'question' && v.top === 'Maya asks')
@@ -198,5 +218,6 @@ async function run() {
 }
 
 await run().catch(e => { console.log(`FAIL  ${e.message}`); failed++ })
+if (SHOTS) { mkdirSync(SHOTS, { recursive: true }); writeFileSync(join(SHOTS, 'run.json'), JSON.stringify({ words: WORDS, telegram, checked }, null, 2)) }
 console.log(failed ? `\n${failed} check${failed === 1 ? '' : 's'} failed` : '\nall checks passed')
 process.exit(failed ? 1 : 0)

@@ -35,12 +35,14 @@ async function tg(method: string, body: object): Promise<any> {
   return data.result
 }
 
+// Markets a test run has closed itself, with the outcome it named (/dev/close, dry run only).
+const closed = new Map<string, Side>()
 // ponytail: a closed market counts as resolved to its leading outcome; read umaResolutionStatus if disputes ever matter
 async function quote(marketId: string): Promise<Quote & { last: number; ends: string; volume: number }> {
   const m = await (await fetch(`${GAMMA}/markets/${marketId}`)).json()
   const yes = Number(JSON.parse(m.outcomePrices ?? '[0.5]')[0])
   return {
-    bid: m.bestBid ?? 0, ask: m.bestAsk ?? 1, outcome: m.closed ? (yes > 0.5 ? 'YES' : 'NO') : undefined,
+    bid: m.bestBid ?? 0, ask: m.bestAsk ?? 1, outcome: closed.get(marketId) ?? (m.closed ? (yes > 0.5 ? 'YES' : 'NO') : undefined),
     last: yes, ends: (m.endDate ?? '').slice(0, 10), volume: m.volume24hr ?? 0,
   }
 }
@@ -256,6 +258,11 @@ createServer(async (req, res) => {
     else if (path === '/dev/pick' && req.method === 'POST') out = { text: await picked(body.marketId, body.from, body.messageId) }
     else if (path === '/dev/counter' && req.method === 'POST') out = { text: await counter(body.callId, body.player, body.name, body.side) }
     else if (path === '/dev/details' && req.method === 'POST') out = { text: await detailsOf(body.callId, body.player) }
+    else if (path === '/dev/close' && req.method === 'POST' && !TOKEN) {
+      closed.set(String(body.marketId), body.outcome === 'YES' ? 'YES' : 'NO')
+      await pushState()
+      out = { ok: true }
+    }
     else return void res.writeHead(404).end()
     res.setHeader('content-type', 'application/json')
     res.end(JSON.stringify(out))
