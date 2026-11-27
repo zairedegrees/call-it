@@ -38,7 +38,7 @@ npm run dev        # the glasses app, port 5173
 npm run simulate   # Even Hub simulator on the app
 ```
 
-Without a Telegram token the server starts in dry run: it prints what it would send and posts nothing. You can play the whole loop from a terminal:
+Without a Telegram token the server starts in dry run: it prints what it would send and posts nothing. You can play the whole loop from a terminal, through `/dev/` routes that exist only in dry run:
 
 ```bash
 # a friend calls a question, then picks the first one offered
@@ -50,6 +50,8 @@ curl -s localhost:8787/dev/counter -H 'content-type: application/json' -d '{"cal
 
 In the phone panel of the simulator, the arrow keys swipe, Enter taps and Space holds. Typing a few words in the panel replaces the microphone.
 
+The league server listens on this machine only. To reach it from a phone on the same network, start it with `LEAGUE_HOST=0.0.0.0` and give the app its address in `VITE_LEAGUE_URL`.
+
 ### With a real Telegram group
 
 1. Create a bot with [@BotFather](https://t.me/BotFather) and put its token in `.env.local`, which git ignores:
@@ -57,7 +59,7 @@ In the phone panel of the simulator, the arrow keys swipe, Enter taps and Space 
    TELEGRAM_BOT_TOKEN=123456:your-token
    ```
 2. Add the bot to your group and restart `npm run server`.
-3. The person wearing the glasses sends `/glasses` in the group.
+3. The person wearing the glasses sends `/glasses` in the group. The first `/glasses` links the server to that group, and the bot ignores every other chat from then on.
 4. Anyone sends `/call` and a few words.
 
 ### Voice (optional)
@@ -103,7 +105,7 @@ The glasses app talks only to the league server. The server talks to Telegram, t
 ## Limits
 
 - Developed and tested in the Even Hub simulator only. It has not run on physical G2 glasses: the speed of the drawn screens over Bluetooth and the loudness check on G2 microphones are untested.
-- One wearer and one group per server, state in a JSON file, no hosted server. A packaged build needs the server's public origin in the `network` permission of `app.json`.
+- One wearer and one group per server, state in a JSON file, no hosted server. `npm run pack` builds `call-it.ehpk`, but that package looks for the league server on `localhost`: on real glasses it needs `VITE_LEAGUE_URL` set to a public server at build time, and that origin in the `network` permission of `app.json`.
 - The three questions offered are ranked by shared words and trading volume. When the right one is not among them, the words have to be said again.
 - The wearer can answer the same question twice, as two cards.
 
