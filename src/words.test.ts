@@ -1,4 +1,4 @@
-import { answerWord, betLine, details, ends, gainLine, money, offerLine, resolved, what } from './words.ts'
+import { answerWord, betLine, details, ends, gainLine, money, offerLine, resolved, verdict, what } from './words.ts'
 
 function check(name: string, ok: boolean) {
   if (!ok) throw new Error(`FAIL ${name}`)
@@ -20,7 +20,8 @@ check('on a question with named outcomes the name is the answer', betLine(less, 
 check('a profit under a dollar keeps its cents', gainLine({ side: 'YES', stake: 10, shares: 10 / 0.97 }).includes('$0.31 profit'))
 check('the standings sign a profit and a loss, and leave zero bare', money(4) === '+$4' && money(-10) === '-$10' && money(0) === '$0')
 check('a resolution in plain words', resolved('NO') === "It didn't happen" && resolved('YES') === 'It happened' && resolved('NO', teams) === "It's 76ers")
-for (const said of [answerWord('NO'), offerLine('YES', { bid: 0.5, ask: 0.51 }, 10), gainLine(less), betLine(more), betLine(less, teams), resolved('NO'), resolved('YES', teams)])
+check('a settled bet gets a word of its own, won or lost', verdict(true) === 'You called it' && verdict(false) === 'Not this time')
+for (const said of [answerWord('NO'), offerLine('YES', { bid: 0.5, ask: 0.51 }, 10), gainLine(less), betLine(more), betLine(less, teams), resolved('NO'), resolved('YES', teams), verdict(true), verdict(false)])
   check(`plain words only: ${said}`, !JARGON.test(said))
 
 check('an end date is short, with the year only when it is another one', ends('2026-12-10', now) === 'Dec 10' && ends('2027-05-30', now) === 'May 30, 2027' && ends('', now) === '')

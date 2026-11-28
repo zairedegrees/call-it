@@ -4,7 +4,7 @@ import {
 } from '@evenrealities/even_hub_sdk'
 import type { Market } from './polymarket.ts'
 import { STAKE, type Position, type Side } from './league.ts'
-import { answerWord, gainLine, money, offerLine, pct, what } from './words.ts'
+import { answerWord, gainLine, money, offerLine, pct, verdict, what } from './words.ts'
 
 // The glasses do two things. Answer a question with one swipe: yes or no, each shown with what it pays.
 // And find a question: hold, say a few words, pick one of three. Everything else happens in the Telegram group.
@@ -12,7 +12,8 @@ import { answerWord, gainLine, money, offerLine, pct, what } from './words.ts'
 type Mode = 'pair' | 'idle' | 'listening' | 'busy' | 'choices' | 'question' | 'sending' | 'sent' | 'message'
 type Question = { market: Market; from: string; messageId?: number } // from: who asked in the group, empty when found by voice
 // The four things the drawn band in the middle of the screen can show.
-type Card = { big: string; sub?: string } // sub holds up to three lines
+// sub holds up to three lines. result: a bet of the wearer's that settled; its rank comes with the standings that follow.
+type Card = { big: string; sub?: string; result?: { won: boolean; label: string; amount: string; rank?: string } }
 type Ask = { title: string; says: string; unit: string; answers: { name: string; gain: string }[] } // answers: swipe up, then swipe down
 type List = { list: { text: string; right: string }[]; at: number }
 type Standing = { rank: number; of: number; pnl: number; open: number; rows: { name: string; pnl: number; me: boolean }[]; last?: string }
@@ -73,6 +74,7 @@ function view(): Screen {
   if (mode === 'listening') return { top: ' ', hero: { big: 'Listening...', sub: 'Say a few words, then release' }, hint: 'release: find the question' }
   if (mode === 'pair') return { top: 'Link these glasses to your group', hero: note, hint: ' ' }
   if (mode === 'busy') return { top: ' ', hero: note, hint: ' ' }
+  if (mode === 'message' && note.result) return { top: verdict(note.result.won), hero: note, hint: 'tap: close   hold: find the next question' }
   if (mode === 'message') return { top: ' ', hero: note, hint: 'tap: close' }
   return {
     top: standing ? `Play money league   ${standing.open} open bet${standing.open === 1 ? '' : 's'}` : ' ',
@@ -123,6 +125,29 @@ function drawCard(c: Card) {
   }
 }
 
+// A bet that settled: the amount in a block, lit when it was won and only outlined when it was lost. Beside it what happened,
+// under both the question. The block stays in the left tiles: the rank, which arrives a moment later, only touches the lower right one.
+function drawResult(c: Card, r: NonNullable<Card['result']>) {
+  const [happened, question = ''] = (c.sub ?? '').split('\n')
+  const wide = 276
+  const tall = 126
+  if (r.won) { ink(255); ctx.fillRect(PAD, 4, wide, tall) }
+  else { ctx.strokeStyle = 'rgb(0,130,0)'; ctx.lineWidth = 2; ctx.strokeRect(PAD + 1, 5, wide - 2, tall - 2) }
+  type(22, 600); ink(r.won ? 0 : 190); ctx.fillText(r.label, PAD + 16, 36)
+  for (const px of [78, 64, 52, 42]) { type(px, r.won ? 750 : 650); if (ctx.measureText(r.amount).width <= wide - 32) break }
+  ink(r.won ? 0 : 230); ctx.fillText(clip(r.amount, wide - 32), PAD + 14, 110)
+  if (r.won && ctx.measureText(r.amount).width <= wide - 120) { // the call was right: a tick, when the amount leaves it room
+    const tx = PAD + wide - 84
+    ctx.strokeStyle = '#000'; ctx.lineWidth = 10; ctx.beginPath(); ctx.moveTo(tx, 70); ctx.lineTo(tx + 22, 94); ctx.lineTo(tx + 62, 40); ctx.stroke()
+  }
+  const x = 304
+  type(26, 650); ink(r.won ? 255 : 220); ctx.fillText(clip(happened, W - PAD - x), x, 40)
+  if (r.rank) { type(20, 600); ink(190); ctx.fillText(r.rank, x, 110) }
+  type(21); ink(190)
+  const rows = wrap(question, W - 2 * PAD)
+  rows.slice(0, 2).forEach((row, i) => ctx.fillText(i === 1 && rows.length > 2 ? clip(`${row} ${rows.slice(2).join(' ')}`, W - 2 * PAD) : row, PAD, 162 + 27 * i))
+}
+
 // The question stays inside the top pair of tiles, so nothing else is sent again when only the answer changes.
 function drawAsk(q: Ask) {
   type(21, 600); ink(220)
@@ -152,7 +177,7 @@ function drawList(l: List) {
     const on = i === l.at
     const y = tall * i + tall / 2 + 8
     if (on) { ink(255); ctx.fillRect(0, tall * i + 8, 5, tall - 16) }
-    type(22, on ? 700 : 500); ink(on ? 255 : 170)
+    type(22, on ? 700 : 500); ink(on ? 255 : i === l.list.length - 1 ? 125 : 170) // the way out is quieter than the questions
     const rw = ctx.measureText(r.right).width
     ctx.fillText(r.right, W - PAD - rw, y)
     // a title too long loses the end of its event, never its own item: that is what tells two rows apart
@@ -164,11 +189,12 @@ function drawList(l: List) {
 }
 
 function drawBoard(s: Standing) {
-  type(64, 700); ink(255); ctx.fillText(money(s.pnl), PAD, 62)
+  const signed = (n: number) => money(n).replace('-', '\u2212') // a minus as wide as the plus
+  type(64, 700); ink(255); ctx.fillText(signed(s.pnl), PAD, 62)
   type(19, 600); ink(200); ctx.fillText(`Play money profit   rank ${s.rank} of ${s.of}`, PAD, 96)
   s.rows.forEach((r, i) => {
     type(20, r.me ? 700 : 500); ink(r.me ? 255 : 180)
-    const amount = money(r.pnl)
+    const amount = signed(r.pnl)
     const aw = ctx.measureText(amount).width
     ctx.fillText(clip(`${i + 1}  ${r.me ? 'You' : r.name}`, 250 - aw), 308, 24 + i * 29)
     ctx.fillText(amount, W - PAD - aw, 24 + i * 29)
@@ -212,6 +238,7 @@ const render = () => (queue = queue.then(async () => {
   if ('list' in s.hero) drawList(s.hero)
   else if ('says' in s.hero) drawAsk(s.hero)
   else if ('rows' in s.hero) drawBoard(s.hero)
+  else if (s.hero.result) drawResult(s.hero, s.hero.result)
   else drawCard(s.hero)
   for (const [i, [x, y, h]] of TILES.entries()) {
     const rgba = ctx.getImageData(x, y, 288, h).data
@@ -373,6 +400,7 @@ const preset = new URLSearchParams(location.search).get('say') // words to look 
 let linked = false
 on('state', s => {
   standing = s
+  if (mode === 'message' && note.result && s.of > 1) note.result.rank = `Rank ${s.rank} of ${s.of}`
   if (mode !== 'pair') return void render()
   show('idle')
   if (preset && !linked) find(preset)
@@ -386,11 +414,17 @@ on('pair', p => show('pair', {
 feed.onerror = () => { if (mode === 'pair') show('pair', { big: 'Looking for the league...', sub: LEAGUE }) }
 on('question', (q: Question) => { if (calm()) { asked = q; show('question') } else inbox.push(q) })
 // A notice says who is concerned first, closes by itself, and leaves its headline on the standings.
-const notice = (big: string, question: string, sub: string) => {
+const notice = (big: string, question: string, sub: string, result?: Card['result']) => {
   latest = `${big}: ${question}`
-  if (calm()) show('message', { big, sub: `${sub}\n${question}` })
+  if (calm()) show('message', { big, sub: `${sub}\n${question}`, result })
 }
 on('counter', c => notice(`${c.name} is ${c.same ? 'with you' : 'against you'}`, c.question, `${c.answer}, $${c.stake} play money`))
-on('settled', s => notice(s.pnl == null ? s.text : s.pnl >= 0 ? `You won $${s.pnl}` : `You lost $${-s.pnl}`, s.question, s.text))
+on('settled', s => {
+  if (s.pnl == null) return notice(s.text, s.question, s.text)
+  const won = s.pnl >= 0
+  const label = won ? 'You won' : 'You lost'
+  const amount = `$${Math.abs(s.pnl)}`
+  notice(`${label} ${amount}`, s.question, s.text, { won, label, amount })
+})
 
 render()
