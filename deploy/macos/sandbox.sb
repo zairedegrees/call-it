@@ -1,0 +1,15 @@
+(version 1)
+; How the public Call It server is run on its Mac: both programs are started by launchd (the two .plist files here)
+; through `sandbox-exec -f sandbox.sb`. Replace /Users/YOU/call-it with where the repository is, copy the plists to
+; ~/Library/LaunchAgents and load them with `launchctl bootstrap gui/$(id -u) <file>`. The address is published with
+; `tailscale funnel --bg --https=8443 http://127.0.0.1:8787`.
+; The league server and the speech engine answer the public internet. Whatever they are made to do,
+; they see nothing of the owner's home but their own folder, write only in its .data, and cannot ask the keychain.
+(allow default)
+(deny file-read* file-write* (subpath "/Users"))
+(allow file-read-metadata (literal "/Users") (literal "/Users/YOU"))
+(allow file-read* (subpath "/Users/YOU/call-it"))
+(allow file-write* (subpath "/Users/YOU/call-it/.data"))
+(deny file-read* file-write* (subpath "/Volumes"))
+(deny file-write* (subpath "/opt") (subpath "/Applications") (subpath "/Library") (subpath "/usr") (subpath "/private/etc"))
+(deny mach-lookup (global-name "com.apple.SecurityServer") (global-name "com.apple.securityd") (global-name "com.apple.secd"))

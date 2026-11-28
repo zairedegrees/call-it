@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>io.callit.league</string>
+  <key>ProgramArguments</key><array>
+    <string>/usr/bin/sandbox-exec</string><string>-f</string><string>/Users/YOU/call-it/.data/sandbox.sb</string>
+    <string>/opt/homebrew/bin/node</string><string>--experimental-strip-types</string><string>server/index.ts</string>
+  </array>
+  <key>WorkingDirectory</key><string>/Users/YOU/call-it</string>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>5</integer>
+  <key>StandardOutPath</key><string>/Users/YOU/call-it/.data/league.log</string>
+  <key>StandardErrorPath</key><string>/Users/YOU/call-it/.data/league.log</string>
+</dict></plist>
