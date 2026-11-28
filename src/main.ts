@@ -8,7 +8,8 @@ import { answerWord, gainLine, money, offerLine, pct, what } from './words.ts'
 
 // The glasses do two things. Answer a question with one swipe: yes or no, each shown with what it pays.
 // And find a question: hold, say a few words, pick one of three. Everything else happens in the Telegram group.
-type Mode = 'idle' | 'listening' | 'busy' | 'choices' | 'question' | 'sending' | 'sent' | 'message'
+// pair: these glasses are not linked to a group yet, and show the code that links them.
+type Mode = 'pair' | 'idle' | 'listening' | 'busy' | 'choices' | 'question' | 'sending' | 'sent' | 'message'
 type Question = { market: Market; from: string; messageId?: number } // from: who asked in the group, empty when found by voice
 // The four things the drawn band in the middle of the screen can show.
 type Card = { big: string; sub?: string } // sub holds up to three lines
@@ -19,7 +20,8 @@ type Screen = { top: string; hero: Card | Ask | List | Standing; hint: string }
 
 const GRACE_MS = 3000 // a swipe posts to the group, and a stray touch is a swipe too: the answer waits this long for an undo
 const LINGER_MS = 10_000 // a confirmation or a notice closes by itself
-const LEAGUE = (import.meta.env.VITE_LEAGUE_URL as string | undefined) ?? 'http://localhost:8787'
+// The league server: the one this build was made for, else this machine in development, else wherever the page came from.
+const LEAGUE = (import.meta.env.VITE_LEAGUE_URL as string | undefined) ?? (import.meta.env.DEV ? 'http://localhost:8787' : location.origin)
 const W = 576
 const H = 200
 const PAD = 6
@@ -27,9 +29,9 @@ const TEXTS = ['top', 'hint']
 // The band is four image containers, since the SDK caps one at 288 x 144. Each is [x, y, height] inside the band.
 const TILES = [[0, 0, 56], [288, 0, 56], [0, 56, 144], [288, 56, 144]]
 
-let mode: Mode = 'idle'
+let mode: Mode = 'pair'
 let standing: Standing | undefined // league table pushed by the server
-let note: Card = { big: '' } // what a busy screen or a notice says
+let note: Card = { big: 'Looking for the league...' } // what a busy screen, a notice or the pairing screen says
 let heard = '' // the words the choices were found for
 let choices: Market[] = []
 let at = 0
@@ -69,6 +71,7 @@ function view(): Screen {
     hint: 'swipe: choose   tap: open',
   }
   if (mode === 'listening') return { top: ' ', hero: { big: 'Listening...', sub: 'Say a few words, then release' }, hint: 'release: find the question' }
+  if (mode === 'pair') return { top: 'Link these glasses to your group', hero: note, hint: ' ' }
   if (mode === 'busy') return { top: ' ', hero: note, hint: ' ' }
   if (mode === 'message') return { top: ' ', hero: note, hint: 'tap: close' }
   return {
@@ -192,6 +195,13 @@ if (await bridge.createStartUpPageContainer(new CreateStartUpPageContainer(page)
 }
 document.getElementById('m-top')!.after(canvas)
 
+// The secret that makes these glasses someone's: made once, kept by the Even app, sent to the league server with every request.
+const kept = await Promise.race([bridge.getLocalStorage('key').catch(() => ''), new Promise<string>(r => setTimeout(r, 1500, ''))]) // never wait on storage for good
+const KEY = kept || localStorage.getItem('key') || [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('')
+localStorage.setItem('key', KEY)
+bridge.setLocalStorage('key', KEY).catch(() => {})
+const auth = { authorization: `Bearer ${KEY}` }
+
 let shown: string[] = []
 const sent: Uint8Array[] = []
 let queue = Promise.resolve()
@@ -231,7 +241,7 @@ function show(next: Mode, card: Card = { big: '' }) {
   render()
 }
 
-const post = (path: string, body: object) => fetch(`${LEAGUE}${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+const post = (path: string, body: object) => fetch(`${LEAGUE}${path}`, { method: 'POST', headers: { 'content-type': 'application/json', ...auth }, body: JSON.stringify(body) })
   .then(r => (r.ok ? r.json() : Promise.reject(new Error(`league server ${r.status}`))))
 
 // The next question waiting, or the standings.
@@ -295,7 +305,7 @@ async function release() {
   show('busy', { big: 'Transcribing...' })
   let words = ''
   try {
-    const res = await fetch(`${LEAGUE}/stt`, { method: 'POST', body: wav(pcm) })
+    const res = await fetch(`${LEAGUE}/stt`, { method: 'POST', headers: auth, body: wav(pcm) })
     if (!res.ok) throw new Error(`speech-to-text ${res.status}`)
     words = String((await res.json()).text)
   } catch {
@@ -350,16 +360,30 @@ addEventListener('keyup', e => { if (e.code === 'Space' && !typing(e)) gesture(O
 document.getElementById('words-form')!.addEventListener('submit', e => {
   e.preventDefault()
   const input = document.getElementById('words') as HTMLInputElement
-  find(input.value)
+  if (mode !== 'pair') find(input.value)
   input.value = ''
   input.blur()
 })
 
 // A screen the wearer is not acting on can give way to what the group sends.
 const calm = () => mode === 'idle' || mode === 'sent' || mode === 'message'
-const feed = new EventSource(`${LEAGUE}/events`)
+const feed = new EventSource(`${LEAGUE}/events?key=${KEY}`)
 const on = (type: string, fn: (data: any) => void) => feed.addEventListener(type, e => fn(JSON.parse((e as MessageEvent).data)))
-on('state', s => { standing = s; render() })
+const preset = new URLSearchParams(location.search).get('say') // words to look up as soon as the glasses are linked
+let linked = false
+on('state', s => {
+  standing = s
+  if (mode !== 'pair') return void render()
+  show('idle')
+  if (preset && !linked) find(preset)
+  linked = true
+})
+// Not linked to a group: the server hands out a code, and whoever sends it in a group becomes the wearer there.
+on('pair', p => show('pair', {
+  big: `/glasses ${p.code.slice(0, 3)} ${p.code.slice(3)}`,
+  sub: p.bot ? `Add @${p.bot} to your Telegram group\nthen send this in the group` : 'Send this in your Telegram group',
+}))
+feed.onerror = () => { if (mode === 'pair') show('pair', { big: 'Looking for the league...', sub: LEAGUE }) }
 on('question', (q: Question) => { if (calm()) { asked = q; show('question') } else inbox.push(q) })
 // A notice says who is concerned first, closes by itself, and leaves its headline on the standings.
 const notice = (big: string, question: string, sub: string) => {
@@ -369,6 +393,4 @@ const notice = (big: string, question: string, sub: string) => {
 on('counter', c => notice(`${c.name} is ${c.same ? 'with you' : 'against you'}`, c.question, `${c.answer}, $${c.stake} play money`))
 on('settled', s => notice(s.pnl == null ? s.text : s.pnl >= 0 ? `You won $${s.pnl}` : `You lost $${-s.pnl}`, s.question, s.text))
 
-const preset = new URLSearchParams(location.search).get('say')
-if (preset) find(preset)
-else render()
+render()

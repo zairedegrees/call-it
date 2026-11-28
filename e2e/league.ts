@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 const LEAGUE = 'http://127.0.0.1:8788'
-const APP = 'http://localhost:5175'
+const APP = 'http://localhost:5185'
 const SIM = 'http://127.0.0.1:9899'
 const WHISPER = 'http://127.0.0.1:8178'
 const FILE = '.data/e2e-league.json'
@@ -93,28 +93,46 @@ function silence(seconds: number) {
   head.writeUInt16LE(2, 32); head.writeUInt16LE(16, 34); head.write('data', 36); head.writeUInt32LE(data.length, 40)
   return Buffer.concat([head, data])
 }
-const heard = async (wav: Buffer) => String((await (await fetch(`${LEAGUE}/stt`, { method: 'POST', body: wav })).json()).text)
+// A second pair of glasses, held by the run itself in a group of its own: the run can then send a recording the way glasses do.
+const KEY = 'the-run-own-glasses-key'
+async function ownGlasses() {
+  const feed = await fetch(`${LEAGUE}/events?key=${KEY}`)
+  const first = new TextDecoder().decode((await feed.body!.getReader().read()).value)
+  return (await json(`${LEAGUE}/dev/glasses`, { code: JSON.parse(first.split('data: ')[1]).code, chatId: 3, player: 'sam', name: 'Sam' })).text
+}
+const heard = async (wav: Buffer) => String((await (await fetch(`${LEAGUE}/stt`, { method: 'POST', headers: { authorization: `Bearer ${KEY}` }, body: wav })).json()).text)
 
 async function run() {
-  for (const [what, url] of [['8788', LEAGUE], ['5175', APP], ['9899', SIM]]) if (await reach(url)) throw new Error(`port ${what} is already in use: stop what runs there first`)
+  for (const url of [LEAGUE, APP, SIM]) if (await reach(url)) throw new Error(`port ${new URL(url).port} is already in use: stop what runs there first`)
 
-  mkdirSync('.data', { recursive: true })
-  writeFileSync(FILE, JSON.stringify({ chatId: 1, wearer: 'wearer', names: { wearer: 'Nora' }, cash: {}, calls: [] }))
+  rmSync(FILE, { force: true }) // no league yet: the run links the glasses itself
   start(process.execPath, ['--experimental-strip-types', 'server/index.ts'], { TELEGRAM_BOT_TOKEN: '', PORT: '8788', LEAGUE_FILE: FILE }, line => {
     if (line.startsWith('league server on')) serverSaid = line
     const sent = line.match(/^\[dry run\] (\w+) (.*)$/)
     if (sent) telegram.push({ method: sent[1], body: JSON.parse(sent[2]) })
   })
-  await up('the league server', `${LEAGUE}/league`)
+  await up('the league server', LEAGUE)
   // The one thing this run must never do is post in a real group.
   if (!serverSaid.includes('dry run')) throw new Error(`the league server is not in dry run: ${serverSaid}`)
-  start('node_modules/.bin/vite', ['--port', '5175', '--strictPort'], { VITE_LEAGUE_URL: 'http://localhost:8788' })
+  start('node_modules/.bin/vite', ['--port', new URL(APP).port, '--strictPort'], { VITE_LEAGUE_URL: 'http://localhost:8788' })
   await up('the app', APP)
   start('node_modules/.bin/evenhub-simulator', ['--automation-port', '9899', `${APP}/?say=${encodeURIComponent(WORDS)}`])
   await up('the simulator', `${SIM}/api/console`)
 
+  console.log('\nLinking the glasses to a group')
+  let v = await until('the code that links the glasses', v => v.mode === 'pair' && /^\/glasses \d{3} \d{3}$/.test(v.hero.big), { ms: 40_000 })
+  const code = v.hero.big.replace(/\D/g, '')
+  check('the glasses say where to send their code', v.hero.sub.includes('Telegram group'), v.hero)
+  const closedDoor = await fetch(`${LEAGUE}/search`, { method: 'POST', headers: { authorization: 'Bearer not-a-key-anyone-holds' }, body: '{"words":"bitcoin"}' })
+  check('glasses that are not linked can ask nothing', closedDoor.status === 401, closedDoor.status)
+  check('a group without glasses is told how to link them', (await json(`${LEAGUE}/dev/league`, {})).text.startsWith('No glasses are linked'))
+  const wrong = (await json(`${LEAGUE}/dev/glasses`, { code: code === '000000' ? '111111' : '000000' })).text
+  check('a wrong code links nothing', wrong.startsWith('That code is not on any glasses'), wrong)
+  const linked = (await json(`${LEAGUE}/dev/glasses`, { code, player: 'wearer', name: 'Nora' })).text
+  check('the right code links the glasses, and the group is told', linked.startsWith("Nora's glasses are in"), linked)
+
   console.log(`\nFinding a question by words ("${WORDS}")`)
-  let v = await until('the list of questions', v => v.mode === 'choices', { ms: 40_000 })
+  v = await until('the list of questions', v => v.mode === 'choices', { ms: 40_000 })
   const list: { text: string; right: string }[] = v.hero.list
   check('a few words give up to three questions and a way out', list.length >= 2 && list.length <= 4 && list.at(-1)!.text === 'None of these', list)
   check("each one shows Polymarket's percentage", list.slice(0, -1).every(r => r.right.includes('%')), list)
@@ -130,6 +148,7 @@ async function run() {
   await input('click')
   await until('the standings after a skip', v => v.mode === 'idle')
   check('skipping a question found by words posts nothing', telegram.length === 0, telegram)
+  check('another group sees nothing of this league', (await json(`${LEAGUE}/dev/league`, { chatId: 2 })).text.startsWith('No glasses are linked'))
 
   console.log('\nA friend calls a question in the group')
   const { markets } = await json(`${LEAGUE}/dev/call`, { from: 'Maya', words: WORDS })
@@ -177,7 +196,7 @@ async function run() {
   v = await until('the standings', v => v.mode === 'idle')
   check('the standings on the glasses list both players', v.hero.rows?.length === 2 && v.hero.rows.some((r: { me: boolean }) => r.me) && v.hero.rows.some((r: { name: string }) => r.name === 'Leo'), v.hero)
   check('they count one open bet', v.top.includes('1 open bet'), v.top)
-  const board = (await json(`${LEAGUE}/league`)).text
+  const board = (await json(`${LEAGUE}/dev/league`, {})).text
   check('/league names both players', board.includes('Nora') && board.includes('Leo'), board)
 
   console.log('\nThe market closes')
@@ -206,6 +225,7 @@ async function run() {
   const none = await json(`${LEAGUE}/dev/call`, { from: 'Maya', words: 'qzxv plomk wrtn' })
   check('words that match nothing say so in the group', !none.markets && telegram.at(-1)?.body.text.startsWith('No Polymarket question found'), telegram.at(-1)?.body)
   check('a list too old to pick from says so', (await json(`${LEAGUE}/dev/pick`, { from: 'Maya', marketId: 'gone', messageId: 10 })).text === 'That list is too old. Send /call again.')
+  check('a second group links glasses of its own', (await ownGlasses()).startsWith("Sam's glasses are in"))
   check('a silent recording gives no words', await heard(silence(1)) === '')
   if (process.platform === 'darwin' && await reach(WHISPER)) {
     const aiff = join(tmpdir(), 'call-it-e2e.aiff')
