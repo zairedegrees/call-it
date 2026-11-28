@@ -33,6 +33,8 @@ export const gainLine = (b: Bet, outcomes?: string[]) => `$${b.stake} play money
 // One player's line on the group's card: "No, $10, $27 profit if it doesn't happen"
 export const betLine = (b: Bet, outcomes?: string[]) =>
   `${answerWord(b.side, outcomes)}, $${b.stake}, $${profit(b)} profit${named(b.side, outcomes) ? '' : ` ${when(b.side)}`}`
+// Above a bet of the wearer's that settled. The win takes the product's name; the loss stays light.
+export const verdict = (won: boolean) => (won ? 'You called it' : 'Not this time')
 export const resolved = (side: Side, outcomes?: string[]) => {
   const name = sideName(side, outcomes)
   return name !== side ? `It's ${name}` : side === 'YES' ? 'It happened' : "It didn't happen"
