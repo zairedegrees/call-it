@@ -12,7 +12,7 @@ Nothing to clone and no bot to create: one server runs the league for every grou
 2. Open Call It.
    - Without glasses, in the Even Hub simulator:
      ```bash
-     npx @evenrealities/evenhub-simulator https://mac-mini-de-clawy.tail25f966.ts.net:8443
+     npx @evenrealities/evenhub-simulator https://callit.tail25f966.ts.net:8443
      ```
    - On G2, sideload it through dev mode in the Even app by scanning this code. This path has not been tried on real glasses (see [Limits](#limits)).
 

@@ -21,7 +21,7 @@ type Screen = { top: string; hero: Card | Ask | List | Standing; hint: string }
 const GRACE_MS = 3000 // a swipe posts to the group, and a stray touch is a swipe too: the answer waits this long for an undo
 const LINGER_MS = 10_000 // a confirmation or a notice closes by itself
 // The league server: this machine in development. In a build: the one named at build time, else the public Call It server.
-const LEAGUE = (import.meta.env.VITE_LEAGUE_URL as string | undefined) ?? (import.meta.env.DEV ? 'http://localhost:8787' : 'https://mac-mini-de-clawy.tail25f966.ts.net:8443')
+const LEAGUE = (import.meta.env.VITE_LEAGUE_URL as string | undefined) ?? (import.meta.env.DEV ? 'http://localhost:8787' : 'https://callit.tail25f966.ts.net:8443')
 const W = 576
 const H = 200
 const PAD = 6
