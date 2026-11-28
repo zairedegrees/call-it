@@ -7,6 +7,13 @@
   "entrypoint": "index.html",
   "permissions": [
     {
+      "name": "network",
+      "desc": "Talks to the Call It league server: questions from your group, your answers, and the recording while you hold to speak.",
+      "whitelist": [
+        "https://mac-mini-de-clawy.tail25f966.ts.net:8443"
+      ]
+    },
+    {
       "name": "g2-microphone",
       "desc": "Hold and say a few words to find a question. The microphone is open only while you hold."
     }

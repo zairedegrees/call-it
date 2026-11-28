@@ -4,6 +4,25 @@ A prediction league inside a Telegram group, played with play money on Polymarke
 
 Built for the Heads Up: Even Realities Hackathon (Nov 23–29, 2026). Tracks: 01 Messaging & News (Telegram) and 02 Crypto & DeFi (Polymarket).
 
+## Try it in a minute
+
+Nothing to clone and no bot to create: one server runs the league for every group.
+
+1. Add [@CallitEven_bot](https://t.me/CallitEven_bot) to a Telegram group. It says what to do next.
+2. Open Call It.
+   - Without glasses, in the Even Hub simulator:
+     ```bash
+     npx @evenrealities/evenhub-simulator https://mac-mini-de-clawy.tail25f966.ts.net:8443
+     ```
+   - On G2, sideload it through dev mode in the Even app by scanning this code. This path has not been tried on real glasses (see [Limits](#limits)).
+
+     <img src="docs/qr.png" width="160" alt="QR code of the address above">
+3. The glasses show a code. Send `/glasses` and that code in the group: they are linked, and stay linked.
+
+Then anyone in the group sends `/call` and a few words, like `/call arsenal league`.
+
+The public server is one small machine, kept up for the hackathon. If it does not answer, [run your own](#run-your-own).
+
 ## How it plays
 
 1. In the group, a friend sends `/call` and a few words, like `/call arsenal league`. The bot answers with up to three open Polymarket questions as buttons.
@@ -27,9 +46,9 @@ The wearer can also start a question without the phone: hold the temple, say a f
 
 The screen is drawn for a 576 × 288 monochrome display: one question, one number, two answers with what each pays.
 
-## Run it
+## Run your own
 
-Requires Node 22.6 or later.
+The same code runs on your machine, with your own bot or with none. Requires Node 22.6 or later.
 
 ```bash
 npm install
@@ -41,6 +60,8 @@ npm run simulate   # Even Hub simulator on the app
 Without a Telegram token the server starts in dry run: it prints what it would send and posts nothing. You can play the whole loop from a terminal, through `/dev/` routes that exist only in dry run:
 
 ```bash
+# link the glasses: the code is the one they show
+curl -s localhost:8787/dev/glasses -H 'content-type: application/json' -d '{"code":"<code on the glasses>"}'
 # a friend calls a question, then picks the first one offered
 curl -s localhost:8787/dev/call -H 'content-type: application/json' -d '{"from":"Maya","words":"bitcoin"}'
 curl -s localhost:8787/dev/pick -H 'content-type: application/json' -d '{"from":"Maya","marketId":"<id from the list>","messageId":1}'
@@ -58,13 +79,15 @@ The league server listens on this machine only. To reach it from a phone on the 
    ```
    TELEGRAM_BOT_TOKEN=123456:your-token
    ```
-2. Add the bot to your group and restart `npm run server`.
-3. The person wearing the glasses sends `/glasses` in the group. The first `/glasses` links the server to that group, and the bot ignores every other chat from then on.
+2. Restart `npm run server` and add the bot to your group.
+3. The person wearing the glasses sends `/glasses` and the code they show.
 4. Anyone sends `/call` and a few words.
+
+One server holds any number of groups, each with its own league and its own pair of glasses.
 
 ### Voice (optional)
 
-Speech-to-text runs on your own machine with [whisper.cpp](https://github.com/ggml-org/whisper.cpp), no account and no key.
+Speech-to-text runs next to the league server with [whisper.cpp](https://github.com/ggml-org/whisper.cpp), no account and no key.
 
 ```bash
 brew install whisper-cpp
@@ -90,22 +113,26 @@ npm run e2e    # the whole loop on a stack of its own: dry-run server, app and s
 | `src/league.ts` | The league's arithmetic: positions, standings, settlement. |
 | `src/words.ts` | Every sentence that names a bet, on the glasses and in Telegram. |
 | `src/polymarket.ts` | Search on Polymarket's public API and the choice of three questions. |
-| `server/index.ts` | Telegram bot (long polling), event stream to the glasses, league state in `.data/league.json`. |
-| `server/speech.ts` | Drops a silent recording, passes the rest to the local whisper-server. |
+| `server/index.ts` | Telegram bot (long polling) for any number of groups, pairing of the glasses, their event stream, the leagues in `.data/league.json`. |
+| `server/speech.ts` | Rewrites the recording's header, drops a silent one, passes the rest to the whisper-server beside it. |
 
 The glasses app talks only to the league server. The server talks to Telegram, to Polymarket's public read-only API and to the local speech-to-text engine.
 
 ## Money, keys and privacy
 
 - Play money only. Nothing is bought, no wallet is connected, no funds are held. Percentages are real and read from Polymarket's public API. This is a game, not financial advice.
-- The only secret is the Telegram bot token. It stays on the server in `.env.local` and never reaches the app.
-- The bot acts on its own commands and button presses. It keeps first names, Telegram user ids and positions in `.data/league.json` on the machine that runs the server.
-- The microphone is open only while the wearer holds. The recording goes to the league server, is transcribed on that machine and is not stored.
+- The only secret in the code's hands is the Telegram bot token. It stays on the server in `.env.local` and never reaches the app.
+- Each pair of glasses makes a random key and keeps it. The server answers nothing without it, and a key only acts in the group it was linked to with `/glasses`.
+- The bot reads commands and button presses, not the group's conversation (Telegram's privacy mode). The server keeps first names, Telegram user ids and positions in `.data/league.json`.
+- The microphone is open only while the wearer holds. The recording goes to the league server, is transcribed on that machine by an open model and is not stored. No third-party speech or AI service is called.
+- On the public server, both programs run in a sandbox: they read nothing of the machine but their own folder.
 
 ## Limits
 
 - Developed and tested in the Even Hub simulator only. It has not run on physical G2 glasses: the speed of the drawn screens over Bluetooth and the loudness check on G2 microphones are untested.
-- One wearer and one group per server, state in a JSON file, no hosted server. `npm run pack` builds `call-it.ehpk`, but that package looks for the league server on `localhost`: on real glasses it needs `VITE_LEAGUE_URL` set to a public server at build time, and that origin in the `network` permission of `app.json`.
+- One wearer per group. All leagues are in one JSON file on one machine: enough for a hackathon, not for thousands of groups.
+- `npm run pack` builds `call-it.ehpk`, which talks to the public server. For another server, set `VITE_LEAGUE_URL` at build time and put that origin in the `network` permission of `app.json`.
+- Once Call It is closed on the glasses, nothing reaches them: the bot then says so in the group and keeps the list of questions.
 - The three questions offered are ranked by shared words and trading volume. When the right one is not among them, the words have to be said again.
 - The wearer can answer the same question twice, as two cards.
 
