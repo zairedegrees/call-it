@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react'
-import { AbsoluteFill, Audio, Sequence, Series, interpolate, staticFile, useCurrentFrame } from 'remotion'
+import { AbsoluteFill, Audio, Img, Sequence, Series, interpolate, staticFile, useCurrentFrame } from 'remotion'
 import run from '../public/hud/run.json'
 import { Chat, Footage, Phone, Pov, Words, rise, type Msg } from './parts'
 import { BG, FG, FONT, MONO, scenes, sec } from './plan'
@@ -36,12 +36,19 @@ const Hook = () => (
   </Pov>
 )
 
+// What the app is made of, said before its name: Polymarket's and Telegram's own marks (public/marks.svg).
+const Marks = ({ height }: { height: number }) => {
+  const t = rise(useCurrentFrame(), 0)
+  return <Img src={staticFile('marks.svg')} style={{ display: 'block', height, marginBottom: height * 0.2, opacity: t, transform: `translateY(${(1 - t) * 30}px)` }} />
+}
+
 // 2. The name.
 const Title = () => (
   <AbsoluteFill style={{ background: BG }}>
     <div style={{ ...corner, width: 1500 }}>
-      <Words text="Call It" strong="It" size={300} style={{ letterSpacing: '-0.04em', lineHeight: 1 }} />
-      <Words text="A prediction league in your Telegram group, played from your glasses." at={0.8} size={46} style={{ marginTop: 26, width: 1000, opacity: quiet }} />
+      <Marks height={190} />
+      <Words text="Call It" strong="It" at={0.3} size={300} style={{ letterSpacing: '-0.04em', lineHeight: 1 }} />
+      <Words text="A prediction league in your Telegram group, played from your glasses." at={1} size={46} style={{ marginTop: 26, width: 1000, opacity: quiet }} />
     </div>
   </AbsoluteFill>
 )
@@ -175,10 +182,12 @@ const Outro = () => {
   return (
     <AbsoluteFill style={{ background: BG }}>
       <div style={{ ...corner, width: 1600 }}>
-        <Words text="Call It" strong="It" size={220} style={{ letterSpacing: '-0.04em', lineHeight: 1 }} />
+        <Marks height={150} />
+        <Words text="Call It" strong="It" at={0.3} size={220} style={{ letterSpacing: '-0.04em', lineHeight: 1 }} />
         <Words text="Your friends talk. You call it." at={1.2} size={64} strong="call it" style={{ marginTop: 16 }} />
         <div style={{ fontFamily: MONO, fontSize: 30, color: FG, marginTop: 70, opacity: t }}>github.com/zairedegrees/call-it</div>
         <div style={{ fontFamily: FONT, fontSize: 26, color: FG, marginTop: 14, opacity: quiet * t }}>Heads Up: Even Realities Hackathon · Messaging & News · Crypto & DeFi</div>
+        <div style={{ fontFamily: FONT, fontSize: 22, color: FG, marginTop: 10, opacity: quiet * t }}>An independent project, not affiliated with Polymarket or Telegram</div>
       </div>
     </AbsoluteFill>
   )
