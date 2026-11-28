@@ -112,6 +112,16 @@ const TheGroup = () => (
   </AbsoluteFill>
 )
 
+// 6. Friends took sides, so there is a score: the standings, then a bet that settles.
+const TheLeague = () => (
+  <Pov clip="bar" from={5.2} shots={[[1.5, '14-idle'], [4.4, '13-message']]} push={[1.5, 4.4, 1.1, 1.3]}>
+    <Sequence durationInFrames={sec(3)}><Words text="That makes it a league." at={0.2} size={84} strong="league" style={caption} /></Sequence>
+    <Sequence from={sec(3.1)}><Words text="Live price. Settles when the market closes." at={0.2} size={56} strong="Live" style={caption} /></Sequence>
+    {/* the market on screen is still open: say who closed it */}
+    <Sequence from={sec(4.4)}><div style={{ position: 'absolute', right: 44, bottom: 64, fontFamily: FONT, fontSize: 21, color: 'rgba(255,255,255,0.6)' }}>Market closed by a test run for this shot · the real one ends Dec 31, 2026</div></Sequence>
+  </Pov>
+)
+
 // A drawn microphone level beside the caption, for the hold: the app's own listening screen needs a real microphone to be captured.
 const Listening = () => {
   const frame = useCurrentFrame()
@@ -123,23 +133,17 @@ const Listening = () => {
           return <div key={i} style={{ width: 4, height: (10 + 80 * level) * rise(frame, i / 40, 10), borderRadius: 2, background: '#fff' }} />
         })}
       </div>
-      <Words text="Hold. Say a few words." at={1.2} size={84} strong="Hold" style={{ color: '#fff', fontWeight: 400 }} />
+      <Words text="Hold. Say a few words." at={0.3} size={84} strong="Hold" style={{ color: '#fff', fontWeight: 400 }} />
     </div>
   )
 }
 
-// 6. Hands busy: by voice.
+// 7. But nobody types in the middle of a match: by voice.
 const TheVoice = () => (
-  <Pov clip="couch" from={3} dim={0.9} shots={[[3.4, '01-choices'], [4.6, '02-choices'], [5.2, '03-choices'], [6.2, '04-question']]} push={[3, 5, 1, 1.3]}>
-    <Sequence durationInFrames={sec(3.3)}><Listening /></Sequence>
-    <Sequence from={sec(5.2)}><Words text="Transcribed on your own machine." at={0.2} size={56} strong="own" style={caption} /></Sequence>
-  </Pov>
-)
-
-// 7. The league: the standings, then a bet that settles.
-const TheLeague = () => (
-  <Pov clip="bar" from={7} shots={[[0.5, '14-idle'], [2.6, '13-message']]} push={[0, 3, 1.1, 1.3]}>
-    <Words text="Live price. Settles when the market closes." at={1.6} size={56} strong="Live" style={caption} />
+  <Pov clip="couch" from={1.2} dim={0.9} shots={[[5.2, '01-choices'], [6.4, '02-choices'], [7, '03-choices'], [8, '04-question']]} push={[4.8, 6.8, 1, 1.3]}>
+    <Sequence durationInFrames={sec(2.9)}><Words text="Nobody types a command in the middle of a match." at={0.3} size={56} strong="Nobody" style={caption} /></Sequence>
+    <Sequence from={sec(2.9)} durationInFrames={sec(2.2)}><Listening /></Sequence>
+    <Sequence from={sec(6.9)}><Words text="Transcribed on our own server. Never stored." at={0.2} size={56} strong="Never stored" style={caption} /></Sequence>
   </Pov>
 )
 
@@ -180,7 +184,7 @@ const Outro = () => {
   )
 }
 
-const SCENES = [Hook, Title, TheCall, TheAnswer, TheGroup, TheVoice, TheLeague, Recap, Outro]
+const SCENES = [Hook, Title, TheCall, TheAnswer, TheGroup, TheLeague, TheVoice, Recap, Outro]
 
 export const Main = () => (
   <AbsoluteFill style={{ background: BG }}>

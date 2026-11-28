@@ -12,7 +12,7 @@ export const clips = manifest as Record<string, Clip | undefined>
 export const sec = (s: number) => Math.round(s * FPS)
 
 // Seconds each scene holds, cut on its voice line (public/vo/<n>.*). A longer line stretches its scene.
-const HOLD = [7.5, 5.5, 10.3, 14.4, 9.6, 9.4, 6.8, 10.4, 6]
+const HOLD = [7.5, 5.5, 10.3, 14.4, 9.6, 7.4, 11.2, 10.4, 6]
 export const scenes = HOLD.map((hold, i) => {
   const voice = clips[`vo/${i + 1}`]
   return { voice, frames: sec(Math.max(hold, voice ? voice.seconds + 1 : 0)) }
