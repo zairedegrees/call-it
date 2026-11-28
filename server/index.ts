@@ -88,7 +88,7 @@ const redraw = (l: Group, c: Call) => c.messageId
 // The glasses that are listening, each with the chat of its league.
 const clients = new Map<ServerResponse, number>()
 const push = (l: Group, type: string, data: unknown) => {
-  for (const [res, chatId] of clients) if (chatId === l.chatId) res.write(`event: ${type}\ndata: ${JSON.stringify(data)}\n\n`)
+  for (const [res, chatId] of clients) if (chatId === l.chatId && !res.writableEnded) res.write(`event: ${type}\ndata: ${JSON.stringify(data)}\n\n`)
 }
 const listening = (l: Group) => [...clients.values()].includes(l.chatId)
 
@@ -136,7 +136,7 @@ function link(code: string, chatId: number, who: string, name: string) {
   if (!glasses) return false
   waiting.delete(code)
   for (const other of leagues.values()) if (other.key === glasses.key) delete other.key // these glasses leave the group they were in
-  for (const [res, id] of clients) if (id === chatId) res.end() // and the glasses this group had are no longer its own
+  for (const [res, id] of clients) if (id === chatId) { clients.delete(res); res.end() } // and the glasses this group had are no longer its own
   const l: Group = leagues.get(chatId) ?? { chatId, wearer: who, names: {}, cash: {}, calls: [] }
   Object.assign(l, { wearer: who, key: glasses.key })
   l.names[who] = name
@@ -312,7 +312,8 @@ function page(path: string, res: ServerResponse) {
   const file = resolve('dist', `.${path === '/' ? '/index.html' : path}`)
   try {
     if (!file.startsWith(resolve('dist') + sep)) throw new Error('outside dist')
-    res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' }).end(readFileSync(file))
+    const body = readFileSync(file) // before any header: a missing file must still be a 404
+    res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' }).end(body)
   } catch {
     res.writeHead(404).end()
   }
