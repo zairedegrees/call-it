@@ -22,3 +22,6 @@ credentials.*
 
 # the product brief the design tools read: internal
 PRODUCT.md
+
+# the hackathon page text and images: they live on the page, not in the repository
+submission/

@@ -10,21 +10,21 @@
           "inline_keyboard": [
             [
               {
-                "text": "What price will Bitcoin hit in 2026?: ↓ 50,000 · 29%",
-                "callback_data": "q:1339767"
-              }
-            ],
-            [
-              {
-                "text": "What price will Bitcoin hit in November?: ↓ 50,000 · 3%",
-                "callback_data": "q:7074445"
-              }
-            ],
-            [
-              {
                 "text": "What price will Bitcoin hit in 2026?: ↓ 45,000 · 13%",
                 "callback_data": "q:701502"
               }
+            ],
+            [
+              {
+                "text": "What price will Bitcoin hit on November 28?: ↓ 57,000 · 8%",
+                "callback_data": "q:7411764"
+              }
+            ],
+            [
+              {
+                "text": "What price will Bitcoin hit in 2026?: ↓ 50,000 · 34%",
+                "callback_data": "q:1339767"
+              }
             ]
           ]
         }
@@ -35,7 +35,7 @@
       "body": {
         "chat_id": 1,
         "message_id": 7,
-        "text": "Maya asks: Will Bitcoin dip to $50,000 by December 31, 2026?\nPolymarket says 29%.\n\nWaiting for Nora..."
+        "text": "Maya asks: Will Bitcoin dip to $45,000 by December 31, 2026?\nPolymarket says 13%.\n\nWaiting for Nora..."
       }
     },
     {
@@ -43,7 +43,7 @@
       "body": {
         "chat_id": 1,
         "message_id": 7,
-        "text": "Maya asked: Will Bitcoin dip to $50,000 by December 31, 2026?\nPolymarket said 29%.\n\nNora: No, $10, $4 profit if it doesn't happen\n\nPlay money, real Polymarket percentages. What do you say?",
+        "text": "Maya asked: Will Bitcoin dip to $45,000 by December 31, 2026?\nPolymarket said 13%.\n\nNora: No, $10, $2 profit if it doesn't happen\n\nPlay money, real Polymarket percentages. What do you say?",
         "reply_markup": {
           "inline_keyboard": [
             [
@@ -71,7 +71,7 @@
       "body": {
         "chat_id": 1,
         "message_id": 7,
-        "text": "Maya asked: Will Bitcoin dip to $50,000 by December 31, 2026?\nPolymarket said 29%.\n\nNora: No, $10, $4 profit if it doesn't happen\nLeo: Yes, $10, $24 profit if it happens\n\nPlay money, real Polymarket percentages. What do you say?",
+        "text": "Maya asked: Will Bitcoin dip to $45,000 by December 31, 2026?\nPolymarket said 13%.\n\nNora: No, $10, $2 profit if it doesn't happen\nLeo: Yes, $10, $66 profit if it happens\n\nPlay money, real Polymarket percentages. What do you say?",
         "reply_markup": {
           "inline_keyboard": [
             [
@@ -99,26 +99,21 @@
       "body": {
         "chat_id": 1,
         "message_id": 7,
-        "text": "Maya asked: Will Bitcoin dip to $50,000 by December 31, 2026?\nPolymarket said 29%.\n\nNora: No, won $4\nLeo: Yes, lost $10\n\nIt didn't happen.",
+        "text": "Maya asked: Will Bitcoin dip to $45,000 by December 31, 2026?\nPolymarket said 13%.\n\nNora: No, won $2\nLeo: Yes, lost $10\n\nIt didn't happen.",
         "reply_markup": {
           "inline_keyboard": []
         }
       }
     },
     {
-      "method": "editMessageText",
+      "method": "sendMessage",
       "body": {
         "chat_id": 1,
-        "message_id": 8,
-        "text": "Maya asks: Will Bitcoin dip to $50,000 in November?\nPolymarket says 3%.\n\nWaiting for Nora..."
-      }
-    },
-    {
-      "method": "editMessageText",
-      "body": {
-        "chat_id": 1,
-        "message_id": 9,
-        "text": "Sam asks: Will Bitcoin dip to $45,000 by December 31, 2026?\nPolymarket says 13%.\n\nWaiting for Nora..."
+        "reply_parameters": {
+          "message_id": 7,
+          "allow_sending_without_reply": true
+        },
+        "text": "Settled: Will Bitcoin dip to $45,000 by December 31, 2026?\nIt didn't happen.\n\nNora won $2\nLeo lost $10"
       }
     },
     {
@@ -126,7 +121,7 @@
       "body": {
         "chat_id": 1,
         "message_id": 8,
-        "text": "Nora passed on: Will Bitcoin dip to $50,000 in November?"
+        "text": "Maya asks: Will Bitcoin dip to $57,000 on November 28?\nPolymarket says 7%.\n\nWaiting for Nora..."
       }
     },
     {
@@ -134,7 +129,23 @@
       "body": {
         "chat_id": 1,
         "message_id": 9,
-        "text": "Nora passed on: Will Bitcoin dip to $45,000 by December 31, 2026?"
+        "text": "Sam asks: Will Bitcoin dip to $50,000 by December 31, 2026?\nPolymarket says 34%.\n\nWaiting for Nora..."
+      }
+    },
+    {
+      "method": "editMessageText",
+      "body": {
+        "chat_id": 1,
+        "message_id": 8,
+        "text": "Nora passed on: Will Bitcoin dip to $57,000 on November 28?"
+      }
+    },
+    {
+      "method": "editMessageText",
+      "body": {
+        "chat_id": 1,
+        "message_id": 9,
+        "text": "Nora passed on: Will Bitcoin dip to $50,000 by December 31, 2026?"
       }
     },
     {
@@ -146,6 +157,26 @@
     }
   ],
   "checked": [
+    {
+      "label": "the glasses say where to send their code",
+      "ok": true
+    },
+    {
+      "label": "glasses that are not linked can ask nothing",
+      "ok": true
+    },
+    {
+      "label": "a group without glasses is told how to link them",
+      "ok": true
+    },
+    {
+      "label": "a wrong code links nothing",
+      "ok": true
+    },
+    {
+      "label": "the right code links the glasses, and the group is told",
+      "ok": true
+    },
     {
       "label": "a few words give up to three questions and a way out",
       "ok": true
@@ -164,6 +195,10 @@
     },
     {
       "label": "skipping a question found by words posts nothing",
+      "ok": true
+    },
+    {
+      "label": "another group sees nothing of this league",
       "ok": true
     },
     {
@@ -243,6 +278,10 @@
       "ok": true
     },
     {
+      "label": "the group gets a message of its own when a bet settles",
+      "ok": true
+    },
+    {
       "label": "the card says how it ended, who won and who lost",
       "ok": true
     },
@@ -264,6 +303,14 @@
     },
     {
       "label": "a list too old to pick from says so",
+      "ok": true
+    },
+    {
+      "label": "a second group links glasses of its own",
+      "ok": true
+    },
+    {
+      "label": "an answer to a question the server never offered is refused",
       "ok": true
     },
     {
