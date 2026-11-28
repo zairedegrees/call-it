@@ -1,8 +1,16 @@
+<img src="docs/logo.png" width="140" alt="Call It: Polymarket × Telegram">
+
 # Call It
 
 A prediction league inside a Telegram group, played with play money on Polymarket's live percentages. Even Realities G2 glasses are the controller: a friend asks, the wearer answers with one swipe, the group takes sides.
 
 Built for the Heads Up: Even Realities Hackathon (Nov 23–29, 2026). Tracks: 01 Messaging & News (Telegram) and 02 Crypto & DeFi (Polymarket).
+
+**[Watch the demo (1 min 24 s)](https://youtu.be/rRhtBDJCrMI)**
+
+<a href="https://youtu.be/rRhtBDJCrMI"><img src="https://img.youtube.com/vi/rRhtBDJCrMI/maxresdefault.jpg" width="720" alt="The demo video on YouTube"></a>
+
+In the video, the app screens are real captures from the Even Hub simulator, composited over generated footage.
 
 ## Try it in a minute
 
@@ -45,6 +53,10 @@ The wearer can also start a question without the phone: hold the temple, say a f
 | Anywhere | double tap | leave |
 
 The screen is drawn for a 576 × 288 monochrome display: one question, one number, two answers with what each pays.
+
+<img src="docs/screens.png" width="760" alt="Four screens of the glasses: a question, the questions found by voice, a won bet, the standings">
+
+Captured from the Even Hub simulator: a question from the group, the questions found by voice, a bet that was won, the standings.
 
 ## Run your own
 
@@ -147,3 +159,7 @@ Heads Up hackathon rule: say in the README what existed before Nov 23. As of 202
 - **Notes**: `docs/NOTES-SDK.md` (then at the root), reading notes in French taken from the official Even Hub docs.
 
 Everything else was built during the hackathon (Nov 23–29, 2026).
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). Call It is an independent project: it is not affiliated with Polymarket, Telegram or Even Realities, whose names and marks belong to them.
