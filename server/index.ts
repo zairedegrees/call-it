@@ -319,6 +319,7 @@ function page(path: string, res: ServerResponse) {
   }
 }
 
+let hearing = 0 // recordings being transcribed
 createServer(async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*') // no cookie is ever read here: the key in the header is the only credential
   res.setHeader('Access-Control-Allow-Headers', 'content-type, authorization')
@@ -334,7 +335,11 @@ createServer(async (req, res) => {
     if (dev ? TOKEN : !l) return void res.writeHead(dev ? 404 : 401).end()
     res.setHeader('content-type', 'application/json')
     // The glasses send the recording here and never talk to the speech-to-text engine themselves.
-    if (path === '/stt') return void res.end(JSON.stringify({ text: await transcribe(await bytes(req, 2_000_000), STT) }))
+    if (path === '/stt') {
+      if (hearing >= 4) return void res.writeHead(503).end() // the engine takes one recording at a time: no queue behind it
+      hearing++
+      try { return void res.end(JSON.stringify({ text: await transcribe(await bytes(req, 2_000_000), STT) })) } finally { hearing-- }
+    }
     const body = JSON.parse((await bytes(req, 100_000)).toString() || '{}')
     const chatId = Number(body.chatId ?? 1)
     const d = leagues.get(chatId) // the league a stand-in speaks to

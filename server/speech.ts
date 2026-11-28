@@ -13,8 +13,21 @@ export function spoken(wav: Buffer) {
   return loud.length >= 10 && loud[loud.length - 1] > 3 * Math.max(loud[Math.floor(loud.length / 10)], 30)
 }
 
+// The engine never reads a header that came from outside: the samples are taken as 16 kHz, 16-bit mono, a minute at most,
+// and given a header written here.
+export function canonical(wav: Buffer) {
+  const pcm = wav.subarray(44, 44 + 1_920_000)
+  const size = pcm.length - (pcm.length % 2)
+  const head = Buffer.alloc(44)
+  head.write('RIFF', 0); head.writeUInt32LE(36 + size, 4); head.write('WAVEfmt ', 8); head.writeUInt32LE(16, 16)
+  head.writeUInt16LE(1, 20); head.writeUInt16LE(1, 22); head.writeUInt32LE(16_000, 24); head.writeUInt32LE(32_000, 28)
+  head.writeUInt16LE(2, 32); head.writeUInt16LE(16, 34); head.write('data', 36); head.writeUInt32LE(size, 40)
+  return Buffer.concat([head, pcm.subarray(0, size)])
+}
+
 // Whisper writes sounds in brackets: those are not part of the claim. Neither is an answer without a single letter.
-export async function transcribe(wav: Buffer, engine: string) {
+export async function transcribe(sent: Buffer, engine: string) {
+  const wav = canonical(sent)
   if (!spoken(wav)) return ''
   const form = new FormData()
   form.append('file', new Blob([wav], { type: 'audio/wav' }), 'claim.wav')
