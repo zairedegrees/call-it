@@ -19,3 +19,6 @@ credentials.*
 .data/
 
 .claude/
+
+# the product brief the design tools read: internal
+PRODUCT.md
