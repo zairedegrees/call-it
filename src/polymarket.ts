@@ -35,9 +35,14 @@ function hit(word: string, other: string) {
 }
 
 async function search(q: string): Promise<GammaEvent[]> {
-  const res = await fetch(`${API}?${new URLSearchParams({ q, limit_per_type: '8', events_status: 'active', keep_closed_markets: '0' })}`)
+  const res = await fetch(`${API}?${new URLSearchParams({ q, limit_per_type: '8', events_status: 'active', keep_closed_markets: '0' })}`, { signal: AbortSignal.timeout(8000) })
   if (!res.ok) throw new Error(`Polymarket search ${res.status}`)
   return (await res.json()).events ?? []
+}
+
+// A market's two outcomes. Whatever cannot be read as two names is taken as Yes and No, so one odd market never fails a search.
+const names = (json?: string): string[] => {
+  try { const o = JSON.parse(json ?? ''); return Array.isArray(o) && o.length >= 2 ? o.map(String) : ['Yes', 'No'] } catch { return ['Yes', 'No'] }
 }
 
 // Best first: the words found in the question, counted twice when they are on its own item (the team, the threshold),
@@ -46,7 +51,7 @@ async function search(q: string): Promise<GammaEvent[]> {
 export function rank(words: string, events: GammaEvent[], most = 3): Market[] {
   const said = tokens(words)
   const scored = events.flatMap(e => (e.markets ?? []).filter(m => m.active && !m.closed).map(m => {
-    const outcomes: string[] = JSON.parse(m.outcomes ?? '["Yes","No"]')
+    const outcomes = names(m.outcomes)
     const item = tokens(`${m.groupItemTitle ?? ''} ${outcomes[0] === 'Yes' ? '' : outcomes.join(' ')}`)
     const around = tokens(`${e.title} ${m.question}`)
     const found = said.filter(w => [...item, ...around].some(t => hit(w, t))).length

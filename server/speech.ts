@@ -32,7 +32,7 @@ export async function transcribe(sent: Buffer, engine: string) {
   const form = new FormData()
   form.append('file', new Blob([wav], { type: 'audio/wav' }), 'claim.wav')
   form.append('response_format', 'json')
-  const res = await fetch(`${engine}/inference`, { method: 'POST', body: form })
+  const res = await fetch(`${engine}/inference`, { method: 'POST', body: form, signal: AbortSignal.timeout(30_000) })
   if (!res.ok) throw new Error(`speech-to-text ${res.status}`)
   const text = String((await res.json()).text ?? '').replace(/[[(][^\])]*[\])]/g, '').replace(/\s+/g, ' ').trim()
   return /[\p{L}\p{N}]/u.test(text) ? text : ''

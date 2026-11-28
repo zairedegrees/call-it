@@ -204,6 +204,7 @@ async function run() {
   v = await until('the result on the glasses', v => v.mode === 'message' && v.hero.big.startsWith('You '))
   check('the wearer is told what they won', /^You won \$[\d.]+$/.test(v.hero.big) && v.hero.sub.startsWith(no === 'No' ? "It didn't happen" : `It's ${no}`), v.hero)
   card = edit(7)!.body
+  check('the group gets a message of its own when a bet settles', telegram.some(t => t.method === 'sendMessage' && t.body.text.startsWith('Settled: ') && t.body.text.includes('Leo lost $10')), telegram.at(-1)?.body)
   check('the card says how it ended, who won and who lost', new RegExp(`Nora: ${no}, won \\$[\\d.]+`).test(card.text) && card.text.includes(`Leo: ${yes}, lost $10`) && !card.reply_markup.inline_keyboard.length, card)
   await input('click')
   v = await until('the standings', v => v.mode === 'idle')
@@ -226,6 +227,8 @@ async function run() {
   check('words that match nothing say so in the group', !none.markets && telegram.at(-1)?.body.text.startsWith('No Polymarket question found'), telegram.at(-1)?.body)
   check('a list too old to pick from says so', (await json(`${LEAGUE}/dev/pick`, { from: 'Maya', marketId: 'gone', messageId: 10 })).text === 'That list is too old. Send /call again.')
   check('a second group links glasses of its own', (await ownGlasses()).startsWith("Sam's glasses are in"))
+  const forged = await (await fetch(`${LEAGUE}/answer`, { method: 'POST', headers: { authorization: `Bearer ${KEY}`, 'content-type': 'application/json' }, body: JSON.stringify({ market: { id: 'never-offered', title: 'x', question: 'x', outcomes: ['Yes', 'No'] }, side: 'YES' }) })).json()
+  check('an answer to a question the server never offered is refused', forged.posted === false, forged)
   check('a silent recording gives no words', await heard(silence(1)) === '')
   if (process.platform === 'darwin' && await reach(WHISPER)) {
     const aiff = join(tmpdir(), 'call-it-e2e.aiff')
