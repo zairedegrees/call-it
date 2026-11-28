@@ -115,7 +115,7 @@ async function table(l: Group) {
       settle(l, c, outcome)
       const mine = c.positions.find(p => p.player === l.wearer)
       const result = { question: c.question, text: resolved(outcome, c.outcomes), pnl: mine ? (mine.side === outcome ? Number(profit(mine)) : -mine.stake) : null }
-      if (!listening(l)) l.unseen = [...(l.unseen ?? []), result].slice(-5)
+      if (!listening(l)) l.unseen = [result] // the glasses show one notice at a time: the latest is the one kept
       save()
       await redraw(l, c)
       // an edited card rings nobody's phone: the result is also said in a message of its own, under the card
@@ -162,6 +162,7 @@ function link(code: string, chatId: number, who: string, name: string) {
   for (const other of leagues.values()) if (other.key === glasses.key) delete other.key // these glasses leave the group they were in
   for (const [res, id] of clients) if (id === chatId) { clients.delete(res); res.end() } // and the glasses this group had are no longer its own
   const l: Group = leagues.get(chatId) ?? { chatId, wearer: who, names: {}, cash: {}, calls: [] }
+  if (l.wearer !== who) delete l.unseen // results kept for the wearer before are not this one's
   Object.assign(l, { wearer: who, key: glasses.key })
   l.names[who] = name
   leagues.set(chatId, l)
@@ -214,6 +215,7 @@ async function picked(l: Group, marketId: string, from: string, messageId?: numb
   const market = offered.get(marketId)
   if (!market) return 'That list is too old. Send /call again.'
   if (!listening(l)) return `Call It is not open on ${wearerName(l)}'s glasses right now. Try again when it is.` // the list stays: nothing is lost
+  if (messageId && pending.has(`${l.chatId}:${messageId}`)) return 'A question from this list is already on its way.' // two taps on one list: the first stands
   // the list may be hours old: the glasses get the percentage of this moment
   const q = await quote(market.id)
   if (q.outcome) return 'That question is closed now. Send /call again.'
@@ -231,8 +233,11 @@ async function picked(l: Group, marketId: string, from: string, messageId?: numb
 type Answer = { market?: { id?: unknown }; side?: unknown; messageId?: unknown }
 async function answer(l: Group, a: Answer) {
   const asked = pending.get(`${l.chatId}:${a.messageId}`)
-  const market = asked?.market ?? (a.messageId == null ? offered.get(String(a.market?.id)) : undefined)
-  if (!market || (a.side !== 'YES' && a.side !== 'NO')) return { posted: false }
+  if (a.side !== 'YES' && a.side !== 'NO') return { posted: false }
+  // gone: not a question this server still holds (it restarted, or the question was answered already). The glasses then drop it.
+  if (a.messageId != null && asked?.market.id !== String(a.market?.id)) return { posted: false, gone: true }
+  const market = asked?.market ?? offered.get(String(a.market?.id))
+  if (!market) return { posted: false, gone: true }
   const q = await quote(market.id)
   const call: Call = {
     id: l.calls.length + 1, marketId: market.id, title: market.title, question: market.question, outcomes: market.outcomes,
@@ -324,16 +329,19 @@ async function poll() {
     { command: 'glasses', description: 'Link glasses: /glasses and the code they show' },
     { command: 'unlink', description: 'Take the glasses out of this chat' },
   ] })
-  const lines = new Map<number, Promise<void>>() // one chat's updates stay in order, and another chat never waits for them
   for (let offset = 0; ;) {
     try {
       const updates = await tg('getUpdates', { offset, timeout: 25, allowed_updates: ['message', 'callback_query', 'my_chat_member'] })
       if (!updates) throw new Error('Telegram refused getUpdates') // not a loop without a pause
+      // One chat's updates stay in order while the others go on beside it. The whole batch is handled before the next
+      // is asked for: asking is what tells Telegram these were received.
+      const chats = new Map<number, any[]>()
       for (const u of updates) {
-        offset = u.update_id + 1
         const chat = Number(u.message?.chat.id ?? u.callback_query?.message?.chat.id ?? u.my_chat_member?.chat.id ?? 0)
-        room(lines).set(chat, (lines.get(chat) ?? Promise.resolve()).then(() => handle(u)).catch(e => console.error('update failed:', String(e))))
+        chats.set(chat, [...(chats.get(chat) ?? []), u])
       }
+      await Promise.all([...chats.values()].map(async batch => { for (const u of batch) await handle(u).catch(e => console.error('update failed:', String(e))) }))
+      if (updates.length) offset = updates.at(-1).update_id + 1
     } catch (e) {
       console.error('poll failed:', String(e))
       await new Promise(r => setTimeout(r, 3000))
@@ -341,9 +349,12 @@ async function poll() {
   }
 }
 
+// A body has a size and fifteen seconds to arrive: one that trickles in is cut, and gives its place back.
 const bytes = (req: IncomingMessage, max: number) => new Promise<Buffer>((done, fail) => {
   const parts: Buffer[] = []
   let size = 0
+  const late = setTimeout(() => { req.destroy(); fail(new Error('body too slow')) }, 15_000)
+  req.on('close', () => clearTimeout(late))
   req.on('data', c => { size += c.length; if (size > max) { req.destroy(); fail(new Error('body too large')) } else parts.push(c) })
   req.on('end', () => done(Buffer.concat(parts)))
   req.on('error', fail)
@@ -355,11 +366,11 @@ async function events(req: IncomingMessage, res: ServerResponse, key: string) {
   const from = String(req.headers['x-forwarded-for'] ?? '').split(',').pop()!.trim() // empty when nothing stands in front of this server
   if (key.length < 16) return void res.writeHead(400).end()
   // one caller holds a few codes at most, and paired glasses reconnect at a human pace
-  if (l ? over(key) : from && [...waiting.values()].filter(w => w.from === from).length >= 5) return void res.writeHead(429).end()
+  if (l ? over(`feed:${key}`) : from && [...waiting.values()].filter(w => w.from === from).length >= 5) return void res.writeHead(429).end()
+  // full: the newcomer is refused and asks again by itself. Ending an older connection instead would only make that one come back.
+  if (l ? [...clients.values()].filter(id => id === l.chatId).length >= 8 : waiting.size >= 500) return void res.writeHead(503).end()
   res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' })
   if (l) {
-    const screens = [...clients].filter(([, id]) => id === l.chatId)
-    if (screens.length >= 4) { clients.delete(screens[0][0]); screens[0][0].end() } // a league has a few screens open at most: the oldest gives way
     clients.set(res, l.chatId)
     req.on('close', () => clients.delete(res))
     write(res, 'state', await snapshot(l))
@@ -367,7 +378,6 @@ async function events(req: IncomingMessage, res: ServerResponse, key: string) {
     if (l.unseen) { delete l.unseen; save() }
     return
   }
-  if (waiting.size >= 500) { const [oldest, w] = waiting.entries().next().value!; waiting.delete(oldest); w.res.end() } // full: whoever waited longest gives way
   let code: string
   do { code = String(randomInt(1_000_000)).padStart(6, '0') } while (waiting.has(code))
   waiting.set(code, { key, res, from })
@@ -403,15 +413,15 @@ createServer(async (req, res) => {
     // Everything else is for paired glasses.
     const dev = path.startsWith('/dev/')
     const l = dev ? undefined : paired(req.headers.authorization?.replace(/^Bearer /, ''))
-    if (dev ? TOKEN || req.headers['x-forwarded-for'] : !l) return void res.writeHead(dev ? 404 : 401).end()
+    const here = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress ?? '') && !req.headers['x-forwarded-for']
+    if (dev ? TOKEN || !here : !l) return void res.writeHead(dev ? 404 : 401).end()
     if (l && over(l.key!)) return void res.writeHead(429).end()
     res.setHeader('content-type', 'application/json')
     // The glasses send the recording here and never talk to the speech-to-text engine themselves.
     if (path === '/stt') {
-      const recording = await bytes(req, 2_000_000) // read first: a recording that trickles in holds no place
       if (hearing >= 4) return void res.writeHead(503).end() // the engine takes one recording at a time: no queue behind it
       hearing++
-      try { return void res.end(JSON.stringify({ text: await transcribe(recording, STT) })) } finally { hearing-- }
+      try { return void res.end(JSON.stringify({ text: await transcribe(await bytes(req, 2_000_000), STT) })) } finally { hearing-- }
     }
     const body = JSON.parse((await bytes(req, 100_000)).toString() || '{}')
     const chatId = Number(body.chatId ?? 1)

@@ -3,7 +3,7 @@
 <plist version="1.0"><dict>
   <key>Label</key><string>io.callit.league</string>
   <key>ProgramArguments</key><array>
-    <string>/usr/bin/sandbox-exec</string><string>-f</string><string>/Users/YOU/call-it/.data/sandbox.sb</string>
+    <string>/usr/bin/sandbox-exec</string><string>-f</string><string>/Users/YOU/call-it/deploy/macos/sandbox.sb</string>
     <string>/opt/homebrew/bin/node</string><string>--experimental-strip-types</string><string>server/index.ts</string>
   </array>
   <key>WorkingDirectory</key><string>/Users/YOU/call-it</string>

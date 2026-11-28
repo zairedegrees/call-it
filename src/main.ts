@@ -280,7 +280,7 @@ function onward() {
   show(asked ? 'question' : 'idle')
 }
 
-// A bet that was not placed leaves its question first in line: closing the notice brings it back, to answer again or to skip.
+// A bet the server refused for want of a price leaves its question first in line: closing the notice brings it back.
 async function send() {
   const q = asked!
   const answer = side
@@ -290,12 +290,13 @@ async function send() {
     const done = await post('/answer', { market: q.market, side: answer, messageId: q.messageId })
     placed = done.position
     posted = Boolean(done.posted)
+    if (done.gone) return show('message', { big: 'That question is no longer open', sub: 'Ask it again' }) // the server no longer holds it
     if (!placed) { inbox.unshift(q); return show('message', { big: 'No price on that side right now', sub: 'Nothing was bet' }) }
     latest = `Last: ${answerWord(answer, q.market.outcomes)}, ${q.market.title}`
     show('sent')
   } catch {
-    inbox.unshift(q)
-    show('message', { big: 'The bet did not go through', sub: 'The league server did not answer' })
+    // no word back: the bet may be in or not. The question is not asked again, so it cannot be bet twice.
+    show('message', { big: 'No answer from the league', sub: 'Check the group: the bet may be in' })
   } finally {
     posting = false
   }
