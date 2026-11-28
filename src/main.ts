@@ -43,6 +43,8 @@ let placed: Position | undefined
 let posted = false
 let latest = '' // the last thing that happened, kept on the standings once its notice has closed
 let timer: number | undefined
+let posting = false // the answer has left: an undo would be a lie
+let took = 0 // when a question last took the place of a screen that a tap closes
 let pcm: Uint8Array[] = []
 
 const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 3)}...` : s)
@@ -59,7 +61,7 @@ function view(): Screen {
   if (mode === 'sending' && asked) return {
     top: 'Posting to the group...',
     hero: { big: `You: ${answerWord(side, asked.market.outcomes)}`, sub: `$${STAKE} play money\n${asked.market.question}` },
-    hint: 'tap: undo',
+    hint: posting ? ' ' : 'tap: undo',
   }
   if (mode === 'sent' && asked) return {
     top: posted ? 'Posted to the group' : 'Bet placed',
@@ -260,6 +262,7 @@ const render = () => (queue = queue.then(async () => {
 }).catch(e => console.error('render failed', String(e)))) // one failed draw must not freeze the screen for good
 
 function show(next: Mode, card: Card = { big: '' }) {
+  if (next === 'question' && (mode === 'sent' || mode === 'message')) took = Date.now()
   mode = next
   note = card
   clearTimeout(timer)
@@ -277,22 +280,29 @@ function onward() {
   show(asked ? 'question' : 'idle')
 }
 
+// A bet that was not placed leaves its question first in line: closing the notice brings it back, to answer again or to skip.
 async function send() {
   const q = asked!
+  const answer = side
+  posting = true
+  render()
   try {
-    const done = await post('/answer', { market: q.market, side, by: q.from, messageId: q.messageId })
+    const done = await post('/answer', { market: q.market, side: answer, messageId: q.messageId })
     placed = done.position
     posted = Boolean(done.posted)
-    if (!placed) return show('message', { big: 'No price on that side right now', sub: 'Nothing was bet' })
-    latest = `Last: ${answerWord(side, q.market.outcomes)}, ${q.market.title}`
+    if (!placed) { inbox.unshift(q); return show('message', { big: 'No price on that side right now', sub: 'Nothing was bet' }) }
+    latest = `Last: ${answerWord(answer, q.market.outcomes)}, ${q.market.title}`
     show('sent')
   } catch {
+    inbox.unshift(q)
     show('message', { big: 'The bet did not go through', sub: 'The league server did not answer' })
+  } finally {
+    posting = false
   }
 }
 
 function skip() {
-  if (asked?.messageId) post('/skip', { messageId: asked.messageId, question: asked.market.question }).catch(() => {})
+  if (asked?.messageId) post('/skip', { messageId: asked.messageId }).catch(() => {})
   onward()
 }
 
@@ -356,12 +366,13 @@ function gesture(t: OsEventTypeList) {
   const swipe = t === OsEventTypeList.SCROLL_TOP_EVENT ? -1 : t === OsEventTypeList.SCROLL_BOTTOM_EVENT ? 1 : 0
   const tap = t === OsEventTypeList.CLICK_EVENT
   if (mode === 'question') {
-    if (swipe) { side = swipe < 0 ? 'YES' : 'NO'; show('sending') } else if (tap) skip()
+    // a question that has just replaced a notice is not skipped by the tap that meant to close the notice
+    if (swipe) { side = swipe < 0 ? 'YES' : 'NO'; show('sending') } else if (tap && Date.now() - took > 800) skip()
   } else if (mode === 'sending') {
-    if (tap) show('question')
+    if (tap && !posting) show('question')
   } else if (mode === 'choices') {
     if (swipe) { at = (at + swipe + choices.length + 1) % (choices.length + 1); render() }
-    else if (tap) { asked = choices[at] && { market: choices[at], from: '' }; show(asked ? 'question' : 'idle') }
+    else if (tap) { if (choices[at]) { asked = { market: choices[at], from: '' }; show('question') } else onward() }
   } else if (tap && (mode === 'sent' || mode === 'message')) onward()
 }
 
@@ -387,15 +398,15 @@ addEventListener('keyup', e => { if (e.code === 'Space' && !typing(e)) gesture(O
 document.getElementById('words-form')!.addEventListener('submit', e => {
   e.preventDefault()
   const input = document.getElementById('words') as HTMLInputElement
-  if (mode !== 'pair') find(input.value)
+  if (mode === 'idle' || mode === 'choices' || mode === 'sent' || mode === 'message') find(input.value) // where a hold would listen
   input.value = ''
   input.blur()
 })
 
 // A screen the wearer is not acting on can give way to what the group sends.
 const calm = () => mode === 'idle' || mode === 'sent' || mode === 'message'
-const feed = new EventSource(`${LEAGUE}/events?key=${KEY}`)
-const on = (type: string, fn: (data: any) => void) => feed.addEventListener(type, e => fn(JSON.parse((e as MessageEvent).data)))
+const handlers: [string, (data: any) => void][] = [] // what each kind of event from the league does
+const on = (type: string, fn: (data: any) => void) => handlers.push([type, fn])
 const preset = new URLSearchParams(location.search).get('say') // words to look up as soon as the glasses are linked
 let linked = false
 on('state', s => {
@@ -411,7 +422,6 @@ on('pair', p => show('pair', {
   big: `/glasses ${p.code.slice(0, 3)} ${p.code.slice(3)}`,
   sub: p.bot ? `Add @${p.bot} to your Telegram group\nthen send this in the group` : 'Send this in your Telegram group',
 }))
-feed.onerror = () => { if (mode === 'pair') show('pair', { big: 'Looking for the league...', sub: LEAGUE }) }
 on('question', (q: Question) => { if (calm()) { asked = q; show('question') } else inbox.push(q) })
 // A notice says who is concerned first, closes by itself, and leaves its headline on the standings.
 const notice = (big: string, question: string, sub: string, result?: Card['result']) => {
@@ -427,4 +437,14 @@ on('settled', s => {
   notice(`${label} ${amount}`, s.question, s.text, { won, label, amount })
 })
 
+// The browser reopens the feed by itself after a network error. An answer that is not a 200 closes it for good: it is then opened again here.
+function connect() {
+  const feed = new EventSource(`${LEAGUE}/events?key=${KEY}`)
+  for (const [type, fn] of handlers) feed.addEventListener(type, e => fn(JSON.parse((e as MessageEvent).data)))
+  feed.onerror = () => {
+    if (mode === 'pair') show('pair', { big: 'Looking for the league...', sub: LEAGUE })
+    if (feed.readyState === EventSource.CLOSED) setTimeout(connect, 5000)
+  }
+}
+connect()
 render()
