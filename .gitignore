@@ -17,3 +17,5 @@ credentials.*
 
 # league server state
 .data/
+
+.claude/
