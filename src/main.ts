@@ -16,13 +16,13 @@ type Question = { market: Market; from: string; messageId?: number } // from: wh
 type Card = { big: string; sub?: string; result?: { won: boolean; label: string; amount: string; rank?: string } }
 type Ask = { title: string; says: string; unit: string; answers: { name: string; gain: string }[] } // answers: swipe up, then swipe down
 type List = { list: { text: string; right: string }[]; at: number }
-type Standing = { rank: number; of: number; pnl: number; open: number; rows: { name: string; pnl: number; me: boolean }[]; last?: string }
+type Standing = { rank: number; of: number; pnl: number; open: number; rows: { rank?: number; name: string; pnl: number; me: boolean }[]; last?: string }
 type Screen = { top: string; hero: Card | Ask | List | Standing; hint: string }
 
 const GRACE_MS = 3000 // a swipe posts to the group, and a stray touch is a swipe too: the answer waits this long for an undo
 const LINGER_MS = 10_000 // a confirmation or a notice closes by itself
 // The league server: this machine in development. In a build: the one named at build time, else the public Call It server.
-const LEAGUE = (import.meta.env.VITE_LEAGUE_URL as string | undefined) ?? (import.meta.env.DEV ? 'http://localhost:8787' : 'https://callit.tail25f966.ts.net:8443')
+const LEAGUE = (import.meta.env.VITE_LEAGUE_URL as string | undefined) ?? (import.meta.env.DEV ? 'http://localhost:8787' : 'https://callit.tail25f966.ts.net')
 const W = 576
 const H = 200
 const PAD = 6
@@ -198,7 +198,7 @@ function drawBoard(s: Standing) {
     type(20, r.me ? 700 : 500); ink(r.me ? 255 : 180)
     const amount = signed(r.pnl)
     const aw = ctx.measureText(amount).width
-    ctx.fillText(clip(`${i + 1}  ${r.me ? 'You' : r.name}`, 250 - aw), 308, 24 + i * 29)
+    ctx.fillText(clip(`${r.rank ?? i + 1}  ${r.me ? 'You' : r.name}`, 250 - aw), 308, 24 + i * 29)
     ctx.fillText(amount, W - PAD - aw, 24 + i * 29)
   })
   if (s.last) { type(19); ink(170); ctx.fillText(clip(s.last, W - 2 * PAD), PAD, 190) }
@@ -251,7 +251,10 @@ const render = () => (queue = queue.then(async () => {
     const result = await bridge.updateImageRawData(new ImageRawDataUpdate({ containerID: 3 + i, containerName: `band${i}`, imageData: gray }))
     if (String(result) !== 'success') console.error('image update failed', result)
   }
-  const lines = [s.top, s.hint]
+  // The two text lines are set in the glasses' own font: ASCII and Latin-1 with its accented letters, little beyond
+  // (the glyph tables Even's design guidelines point to).
+  // A Latin letter from further out keeps its base instead of being dropped: "š" is shown as "s".
+  const lines = [s.top, s.hint].map(t => t.replace(/[\u0100-\u024f]/g, ch => ch.normalize('NFD').replace(/[\u0300-\u036f]/g, '')))
   for (let i = 0; i < 2; i++) {
     if (lines[i] !== shown[i]) await bridge.textContainerUpgrade(new TextContainerUpgrade({ containerID: i + 1, containerName: TEXTS[i], content: lines[i] }))
   }

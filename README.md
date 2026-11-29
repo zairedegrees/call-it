@@ -20,7 +20,7 @@ Nothing to clone and no bot to create: one server runs the league for every grou
 2. Open Call It.
    - Without glasses, in the Even Hub simulator:
      ```bash
-     npx @evenrealities/evenhub-simulator https://callit.tail25f966.ts.net:8443
+     npx @evenrealities/evenhub-simulator https://callit.tail25f966.ts.net
      ```
    - On G2, sideload it through dev mode in the Even app by scanning this code. This path has not been tried on real glasses (see [Limits](#limits)).
 
@@ -37,7 +37,7 @@ The public server is one small machine, kept up for the hackathon. If it does no
 2. The friend taps one. It appears on the wearer's glasses: the question, and what Polymarket says ("Polymarket says 74%").
 3. The wearer swipes up for Yes or down for No. Each answer shows what it would pay ("+$62 if it happens"), and the swipe puts $10 of play money on it at Polymarket's price of the moment. A tap within 3 seconds undoes it.
 4. The bot turns the message into a card. Everyone in the group can answer Yes or No with one button, for the same $10, or open "Details" for the market's own numbers.
-5. `/league` shows the standings. Open positions are valued at the current price, and a question settles when its market closes.
+5. `/league` shows the standings, and `/bets` what you have open and the play money you have left. Open positions are valued at the current price, and a question settles when its market closes.
 
 The wearer can also start a question without the phone: hold the temple, say a few words, pick one of the three questions found.
 
@@ -107,6 +107,8 @@ mkdir -p .data/stt
 curl -L -o .data/stt/ggml-large-v3-turbo-q5_0.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin
 npm run stt        # whisper-server, port 8178
 ```
+
+To be understood in other languages, use a full model instead of the turbo one (`ggml-large-v3-q5_0.bin`, same address) and start the league server with `STT_TRANSLATE=1`: Whisper then gives the words in English, which is what Polymarket's questions are written in. The public server runs this way.
 
 ### Tests
 

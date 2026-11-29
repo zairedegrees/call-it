@@ -26,12 +26,14 @@ export function canonical(wav: Buffer) {
 }
 
 // Whisper writes sounds in brackets: those are not part of the claim. Neither is an answer without a single letter.
-export async function transcribe(sent: Buffer, engine: string) {
+// translate: the engine is asked for English whatever the language spoken (a full Whisper model does it, the turbo ones do not).
+export async function transcribe(sent: Buffer, engine: string, translate = false) {
   const wav = canonical(sent)
   if (!spoken(wav)) return ''
   const form = new FormData()
   form.append('file', new Blob([wav], { type: 'audio/wav' }), 'claim.wav')
   form.append('response_format', 'json')
+  if (translate) form.append('translate', 'true')
   const res = await fetch(`${engine}/inference`, { method: 'POST', body: form, signal: AbortSignal.timeout(30_000) })
   if (!res.ok) throw new Error(`speech-to-text ${res.status}`)
   const text = String((await res.json()).text ?? '').replace(/[[(][^\])]*[\])]/g, '').replace(/\s+/g, ' ').trim()

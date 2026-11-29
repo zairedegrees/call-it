@@ -5,7 +5,7 @@ import { randomInt } from 'node:crypto'
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, extname, resolve, sep } from 'node:path'
 import { cashOf, join, settle, sideName, STAKE, standings, worth, type Call, type League, type Position, type Quote, type Side } from '../src/league.ts'
-import { answerWord, betLine, details, money, pct, profit, resolved, tight, what } from '../src/words.ts'
+import { answerWord, betLine, details, money, pct, profit, purse, resolved, tight, what } from '../src/words.ts'
 import { findMarkets, type Market } from '../src/polymarket.ts'
 import { transcribe } from './speech.ts'
 
@@ -16,6 +16,7 @@ const HOST = process.env.LEAGUE_HOST ?? '127.0.0.1' // this machine only; 0.0.0.
 const FILE = process.env.LEAGUE_FILE ?? '.data/league.json'
 const GAMMA = 'https://gamma-api.polymarket.com'
 const STT = process.env.STT_URL ?? 'http://127.0.0.1:8178' // whisper-server, started by `npm run stt`
+const TRANSLATE = process.env.STT_TRANSLATE === '1' // words said in another language are searched in English: needs a full Whisper model
 
 // One league per Telegram chat. key: the secret of the glasses paired with it, which is all that lets an app act for its wearer.
 // unseen: results that settled while those glasses were closed, shown when they open.
@@ -137,7 +138,8 @@ async function snapshot(l: Group) {
   const rank = rows.findIndex(r => r.player === l.wearer)
   return {
     rank: rank + 1, of: rows.length, pnl: rows[rank]?.pnl ?? 0, open: l.calls.filter(c => !c.outcome).length,
-    rows: rows.slice(0, 5).map(r => ({ name: r.name, pnl: r.pnl, me: r.player === l.wearer })),
+    // five rows at most: the leaders, and the wearer's own row in place of the fifth when they are further down
+    rows: (rank < 5 ? rows.slice(0, 5) : [...rows.slice(0, 4), rows[rank]]).map(r => ({ rank: rows.indexOf(r) + 1, name: r.name, pnl: r.pnl, me: r.player === l.wearer })),
   }
 }
 const pushState = async (l: Group) => push(l, 'state', await snapshot(l))
@@ -195,6 +197,12 @@ async function glasses(chatId: number, who: string, name: string, code: string) 
   }
   await pushState(leagues.get(chatId)!)
   return `${name}'s glasses are in. Ask them something: /call and a few words, like /call arsenal league. To take them out: /unlink.`
+}
+
+// /bets: what the one who asks still has at stake, and the play money they have left.
+function bets(l: Group, player: string, name: string) {
+  const open = l.calls.filter(c => !c.outcome).flatMap(c => c.positions.filter(p => p.player === player).map(p => `${c.question}\n${betLine(p, c.outcomes)}`))
+  return [purse(name, cashOf(l, player), open.length), ...open.slice(-10)].join('\n\n')
 }
 
 // /call and a few words: the bot offers up to three questions, and whoever taps one sends it to the glasses.
@@ -317,6 +325,7 @@ async function handle(u: any) {
       else { unlink(l); await say('Glasses unlinked. Call It on them now shows a new code.') }
     }
     else if (command === '/league') await say(l ? board(await table(l)) : NOBODY)
+    else if (command === '/bets') await say(l ? bets(l, String(m.from.id), String(m.from.first_name).slice(0, 64)) : NOBODY)
     else if (command === '/call') l?.key ? await called(m.chat.id, String(m.from.first_name).slice(0, 64), words).catch(down) : await say(NOBODY)
   }
   const q = u.callback_query
@@ -337,6 +346,7 @@ async function poll() {
   await tg('setMyCommands', { commands: [
     { command: 'call', description: 'Ask the glasses: /call and a few words' },
     { command: 'league', description: 'The standings' },
+    { command: 'bets', description: 'Your open bets and play money' },
     { command: 'glasses', description: 'Link glasses: /glasses and the code they show' },
     { command: 'unlink', description: 'Take the glasses out of this chat' },
   ] })
@@ -435,7 +445,7 @@ createServer(async (req, res) => {
     if (path === '/stt') {
       if (hearing >= 4) return void res.writeHead(503).end() // the engine takes one recording at a time: no queue behind it
       hearing++
-      try { return void res.end(JSON.stringify({ text: await transcribe(await bytes(req, 2_000_000), STT) })) } finally { hearing-- }
+      try { return void res.end(JSON.stringify({ text: await transcribe(await bytes(req, 2_000_000), STT, TRANSLATE) })) } finally { hearing-- }
     }
     const body = JSON.parse((await bytes(req, 100_000)).toString() || '{}')
     const chatId = Number(body.chatId ?? 1)
@@ -447,6 +457,7 @@ createServer(async (req, res) => {
     else if (l) return void res.writeHead(404).end()
     else if (path === '/dev/glasses') out = { text: await glasses(chatId, String(body.player ?? 'wearer'), String(body.name ?? 'Nora'), String(body.code ?? '')) }
     else if (path === '/dev/league') out = { text: d ? board(await table(d)) : NOBODY }
+    else if (path === '/dev/bets') out = { text: d ? bets(d, String(body.player), String(body.name)) : NOBODY }
     else if (path === '/dev/close' && (body.outcome === 'YES' || body.outcome === 'NO')) {
       closed.set(String(body.marketId), body.outcome)
       if (d) await pushState(d)

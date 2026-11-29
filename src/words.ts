@@ -9,6 +9,8 @@ type Bet = { side: Side; stake: number; shares: number }
 export const pct = (p: number) => (p < 0.01 ? '<1%' : p > 0.99 ? '>99%' : `${Math.round(p * 100)}%`)
 // A profit or a loss in the standings: "+$4", "-$10", "$0"
 export const money = (n: number) => `${n < 0 ? '-' : n > 0 ? '+' : ''}$${Math.abs(n)}`
+// What /bets opens with: "Leo: $990 of play money left, 1 open bet."
+export const purse = (name: string, cash: number, open: number) => `${name}: $${Math.floor(cash)} of play money left, ${open} open bet${open === 1 ? '' : 's'}.`
 export const tight = (bid: number, ask: number) => ask - bid <= 0.1 // a wider book has no real price
 // On questions that are not Yes/No, the percentage is that of the first outcome: say which.
 export const what = (outcomes?: string[]) => (outcomes && outcomes[0] !== 'Yes' ? ` ${sideName('YES', outcomes)}` : '')

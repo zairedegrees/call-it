@@ -6,7 +6,7 @@
     <string>/usr/bin/sandbox-exec</string><string>-f</string><string>/Users/YOU/call-it/deploy/macos/sandbox.sb</string>
     <string>/opt/homebrew/bin/node</string><string>--experimental-strip-types</string><string>server/index.ts</string>
   </array>
-  <key>EnvironmentVariables</key><dict><key>TELEGRAM_BOT_TOKEN</key><string>THE-BOT-TOKEN</string></dict>
+  <key>EnvironmentVariables</key><dict><key>TELEGRAM_BOT_TOKEN</key><string>THE-BOT-TOKEN</string><key>STT_TRANSLATE</key><string>1</string></dict>
   <key>WorkingDirectory</key><string>/Users/YOU/call-it</string>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>

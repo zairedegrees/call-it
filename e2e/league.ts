@@ -196,6 +196,8 @@ async function run() {
   v = await until('the standings', v => v.mode === 'idle')
   check('the standings on the glasses list both players', v.hero.rows?.length === 2 && v.hero.rows.some((r: { me: boolean }) => r.me) && v.hero.rows.some((r: { name: string }) => r.name === 'Leo'), v.hero)
   check('they count one open bet', v.top.includes('1 open bet'), v.top)
+  const purse = (await json(`${LEAGUE}/dev/bets`, { player: 'leo', name: 'Leo' })).text
+  check('/bets tells a player what they have open and what is left', purse.startsWith('Leo: $990 of play money left, 1 open bet.') && purse.includes(`${yes}, $10`), purse)
   const board = (await json(`${LEAGUE}/dev/league`, {})).text
   check('/league names both players', board.includes('Nora') && board.includes('Leo'), board)
 
@@ -233,10 +235,18 @@ async function run() {
   if (process.platform === 'darwin' && await reach(WHISPER)) {
     const aiff = join(tmpdir(), 'call-it-e2e.aiff')
     const wav = join(tmpdir(), 'call-it-e2e.wav')
-    execFileSync('say', ['-v', 'Samantha', '-o', aiff, 'bitcoin price this year'])
-    execFileSync('afconvert', ['-f', 'WAVE', '-d', 'LEI16@16000', '-c', '1', aiff, wav])
-    const words = await heard(readFileSync(wav))
-    check('spoken words come back as text', /bitcoin/i.test(words), words)
+    // macOS's own speech command makes the recording, and it can stall: it gets twenty seconds, and the check is skipped without it
+    const made = (() => {
+      try {
+        execFileSync('say', ['-v', 'Samantha', '-o', aiff, 'bitcoin price this year'], { timeout: 20_000 })
+        execFileSync('afconvert', ['-f', 'WAVE', '-d', 'LEI16@16000', '-c', '1', aiff, wav], { timeout: 20_000 })
+        return true
+      } catch { return false }
+    })()
+    if (made) {
+      const words = await heard(readFileSync(wav))
+      check('spoken words come back as text', /bitcoin/i.test(words), words)
+    } else console.log('skip  spoken words come back as text (the `say` command of macOS did not answer)')
   } else console.log('skip  spoken words come back as text (needs macOS and `npm run stt`)')
 }
 

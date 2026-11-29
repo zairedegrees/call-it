@@ -10,6 +10,7 @@
       "name": "network",
       "desc": "Talks to the Call It league server: questions from your group, your answers, and the recording while you hold to speak.",
       "whitelist": [
+        "https://callit.tail25f966.ts.net",
         "https://callit.tail25f966.ts.net:8443"
       ]
     },
