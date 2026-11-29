@@ -25,7 +25,7 @@ Nothing to clone and no bot to create: one server runs the league for every grou
    - On G2, sideload it through dev mode in the Even app by scanning this code. This path has not been tried on real glasses (see [Limits](#limits)).
 
      <img src="docs/qr.png" width="160" alt="QR code of the address above">
-3. The glasses show a code. Send `/glasses` and that code in the group: they are linked, and stay linked until someone sends `/unlink`.
+3. The glasses show a code. Send `/glasses` and that code in the group: they are linked, and stay linked until the wearer sends `/unlink`.
 
 Then anyone in the group sends `/call` and a few words, like `/call arsenal league`.
 

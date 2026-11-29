@@ -291,6 +291,7 @@ async function send() {
     placed = done.position
     posted = Boolean(done.posted)
     if (done.gone) return show('message', { big: 'That question is no longer open', sub: 'Ask it again' }) // the server no longer holds it
+    if (done.broke) return show('message', { big: 'Out of play money', sub: 'Nothing was bet' })
     if (!placed) { inbox.unshift(q); return show('message', { big: 'No price on that side right now', sub: 'Nothing was bet' }) }
     latest = `Last: ${answerWord(answer, q.market.outcomes)}, ${q.market.title}`
     show('sent')
@@ -334,6 +335,7 @@ function wav(chunks: Uint8Array[]) {
 async function listen() {
   pcm = []
   show('listening')
+  timer = window.setTimeout(release, 15_000) // a release that never arrives must not leave the microphone open
   await bridge.audioControl(true)
 }
 
@@ -423,7 +425,11 @@ on('pair', p => show('pair', {
   big: `/glasses ${p.code.slice(0, 3)} ${p.code.slice(3)}`,
   sub: p.bot ? `Add @${p.bot} to your Telegram group\nthen send this in the group` : 'Send this in your Telegram group',
 }))
-on('question', (q: Question) => { if (calm()) { asked = q; show('question') } else inbox.push(q) })
+on('question', (q: Question) => {
+  // after a reconnection the server asks again what was on its way: a question already here is not taken twice
+  if (q.messageId && [asked, ...inbox].some(x => x?.messageId === q.messageId)) return
+  if (calm()) { asked = q; show('question') } else inbox.push(q)
+})
 // A notice says who is concerned first, closes by itself, and leaves its headline on the standings.
 const notice = (big: string, question: string, sub: string, result?: Card['result']) => {
   latest = `${big}: ${question}`

@@ -3,8 +3,8 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { randomInt } from 'node:crypto'
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
-import { extname, resolve, sep } from 'node:path'
-import { join, settle, sideName, STAKE, standings, worth, type Call, type League, type Position, type Quote, type Side } from '../src/league.ts'
+import { dirname, extname, resolve, sep } from 'node:path'
+import { cashOf, join, settle, sideName, STAKE, standings, worth, type Call, type League, type Position, type Quote, type Side } from '../src/league.ts'
 import { answerWord, betLine, details, money, pct, profit, resolved, tight, what } from '../src/words.ts'
 import { findMarkets, type Market } from '../src/polymarket.ts'
 import { transcribe } from './speech.ts'
@@ -31,7 +31,7 @@ try {
 }
 // written beside the file, then put in its place: a crash in the middle leaves the last good one
 const save = () => {
-  mkdirSync('.data', { recursive: true })
+  mkdirSync(dirname(FILE), { recursive: true })
   writeFileSync(`${FILE}.tmp`, JSON.stringify({ leagues: [...leagues.values()] }, null, 2))
   renameSync(`${FILE}.tmp`, FILE)
 }
@@ -55,12 +55,13 @@ const BOT: string | undefined = TOKEN ? (await tg('getMe', {}))?.username : unde
 
 // Markets a test run has closed itself, with the outcome it named (/dev/close).
 const closed = new Map<string, Side>()
-// ponytail: a closed market counts as resolved to its leading outcome; read umaResolutionStatus if disputes ever matter
+// A closed market settles once its price says who won: 1 or 0. Closed but still priced in between, it waits.
+// ponytail: one that ends at 50/50 or is voided never settles here; read umaResolutionStatus and refund when that matters
 async function quote(marketId: string): Promise<Quote & { last: number; ends: string; volume: number }> {
   const m = await (await fetch(`${GAMMA}/markets/${encodeURIComponent(marketId)}`, { signal: AbortSignal.timeout(8000) })).json()
   const yes = Number(JSON.parse(m.outcomePrices ?? '[0.5]')[0])
   return {
-    bid: m.bestBid ?? 0, ask: m.bestAsk ?? 1, outcome: closed.get(marketId) ?? (m.closed ? (yes > 0.5 ? 'YES' : 'NO') : undefined),
+    bid: m.bestBid ?? 0, ask: m.bestAsk ?? 1, outcome: closed.get(marketId) ?? (m.closed ? (yes >= 0.99 ? 'YES' : yes <= 0.01 ? 'NO' : undefined) : undefined),
     last: yes, ends: (m.endDate ?? '').slice(0, 10), volume: m.volume24hr ?? 0,
   }
 }
@@ -214,6 +215,7 @@ const pending = new Map<string, { market: Market; from: string }>()
 async function picked(l: Group, marketId: string, from: string, messageId?: number) {
   const market = offered.get(marketId)
   if (!market) return 'That list is too old. Send /call again.'
+  if (!l.key) return NOBODY
   if (!listening(l)) return `Call It is not open on ${wearerName(l)}'s glasses right now. Try again when it is.` // the list stays: nothing is lost
   if (messageId && pending.has(`${l.chatId}:${messageId}`)) return 'A question from this list is already on its way.' // two taps on one list: the first stands
   // the list may be hours old: the glasses get the percentage of this moment
@@ -238,16 +240,19 @@ async function answer(l: Group, a: Answer) {
   if (a.messageId != null && asked?.market.id !== String(a.market?.id)) return { posted: false, gone: true }
   const market = asked?.market ?? offered.get(String(a.market?.id))
   if (!market) return { posted: false, gone: true }
-  const q = await quote(market.id)
+  // taken at once, so the same answer sent twice finds nothing the second time; given back if nothing is bet
+  const slot = `${l.chatId}:${a.messageId}`
+  pending.delete(slot)
+  const back = () => { if (asked) pending.set(slot, asked) }
+  const q = await quote(market.id).catch(e => { back(); throw e })
   const call: Call = {
     id: l.calls.length + 1, marketId: market.id, title: market.title, question: market.question, outcomes: market.outcomes,
     by: asked?.from ?? '', marketProb: tight(q.bid, q.ask) ? (q.bid + q.ask) / 2 : market.prob, positions: [],
   }
   const position = join(l, call, l.wearer, wearerName(l), a.side, q, STAKE)
-  if (!position) return { posted: false }
+  if (!position) { back(); return { posted: false, broke: cashOf(l, l.wearer) < 1 } }
   l.calls.push(call)
   if (asked) {
-    pending.delete(`${l.chatId}:${a.messageId}`)
     call.messageId = Number(a.messageId)
     await redraw(l, call)
   } else call.messageId = (await tg('sendMessage', { chat_id: l.chatId, text: card(l, call), reply_markup: buttons(call) }))?.message_id
@@ -269,7 +274,8 @@ async function counter(l: Group, callId: number, player: string, name: string, s
   const position = join(l, call, player, name, side, await quote(call.marketId), STAKE)
   if (!position) {
     if (call.outcome) return 'Already resolved.'
-    return call.positions.some(p => p.player === player) ? 'You are already in on this one.' : 'No price on that side right now.'
+    if (call.positions.some(p => p.player === player)) return 'You are already in on this one.'
+    return cashOf(l, player) < 1 ? 'You are out of play money.' : 'No price on that side right now.'
   }
   save()
   await redraw(l, call)
@@ -298,15 +304,20 @@ async function handle(u: any) {
   const l = m && leagues.get(m.chat.id)
   if (l?.key && m.left_chat_member && String(m.left_chat_member.id) === l.wearer) unlink(l) // the wearer left the group
   if (m?.text?.startsWith('/') && !m.from.is_bot) {
+    if (over(`chat:${m.chat.id}`)) return // sixty commands a minute per chat: past that, nothing is answered
     const command = m.text.split(/[\s@]/)[0]
     const words = m.text.replace(/^\/\w+(@\w+)?\s*/, '').trim()
     const say = (text: string) => tg('sendMessage', { chat_id: m.chat.id, text })
     const down = async (e: unknown) => { console.error(`${command} failed:`, String(e)); await say('Polymarket is unreachable right now. Try again in a minute.') }
     if (command === '/glasses') await say(await glasses(m.chat.id, String(m.from.id), String(m.from.first_name).slice(0, 64), words.replace(/\D/g, '')))
     else if (command === '/start' || command === '/help') await say(HOWTO)
-    else if (command === '/unlink') { if (l?.key) unlink(l); await say(l ? 'Glasses unlinked. Call It on them now shows a new code.' : NOBODY) }
+    else if (command === '/unlink') {
+      if (!l?.key) await say(NOBODY)
+      else if (String(m.from.id) !== l.wearer) await say(`Only ${wearerName(l)} can take their glasses out.`)
+      else { unlink(l); await say('Glasses unlinked. Call It on them now shows a new code.') }
+    }
     else if (command === '/league') await say(l ? board(await table(l)) : NOBODY)
-    else if (command === '/call') l ? await called(m.chat.id, String(m.from.first_name).slice(0, 64), words).catch(down) : await say(NOBODY)
+    else if (command === '/call') l?.key ? await called(m.chat.id, String(m.from.first_name).slice(0, 64), words).catch(down) : await say(NOBODY)
   }
   const q = u.callback_query
   if (q?.data) {
@@ -371,11 +382,14 @@ async function events(req: IncomingMessage, res: ServerResponse, key: string) {
   if (l ? [...clients.values()].filter(id => id === l.chatId).length >= 8 : waiting.size >= 500) return void res.writeHead(503).end()
   res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' })
   if (l) {
+    const kept = l.unseen ?? [] // taken before anything new can settle
+    if (l.unseen) { delete l.unseen; save() }
     clients.set(res, l.chatId)
     req.on('close', () => clients.delete(res))
     write(res, 'state', await snapshot(l))
-    for (const result of l.unseen ?? []) write(res, 'settled', result)
-    if (l.unseen) { delete l.unseen; save() }
+    // a question that was on its way when the glasses went quiet is asked again: glasses that still hold it ignore the second copy
+    for (const [key, asked] of pending) if (key.startsWith(`${l.chatId}:`)) write(res, 'question', { ...asked, messageId: Number(key.split(':')[1]) })
+    for (const result of kept) write(res, 'settled', result)
     return
   }
   let code: string
@@ -403,7 +417,7 @@ createServer(async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*') // no cookie is ever read here: the key in the header is the only credential
   res.setHeader('Access-Control-Allow-Headers', 'content-type, authorization')
   if (req.method === 'OPTIONS') return void res.end()
-  let path = String(req.url).slice(0, 80)
+  let path = String(req.url).split('?')[0].slice(0, 80) // never the query: it carries the glasses' key
   try {
     const url = new URL(req.url ?? '/', 'http://localhost') // inside the try: an address that does not parse is one more bad request
     path = url.pathname
