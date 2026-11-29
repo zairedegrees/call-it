@@ -4,6 +4,8 @@
 
 **Your friends talk. You call it.**
 
+[![tests](https://github.com/zairedegrees/call-it/actions/workflows/tests.yml/badge.svg)](https://github.com/zairedegrees/call-it/actions/workflows/tests.yml)
+
 A prediction league inside a Telegram group, played with play money on Polymarket's live percentages. Even Realities G2 glasses are the controller: a friend asks, the wearer answers with one swipe, the group takes sides.
 
 Built for the Heads Up: Even Realities Hackathon (Nov 23–29, 2026). Tracks: 01 Messaging & News (Telegram) and 02 Crypto & DeFi (Polymarket).
@@ -34,6 +36,24 @@ Then anyone in the group sends `/call` and a few words, like `/call arsenal leag
 In the simulator, click in the phone panel first: the arrow keys swipe, Enter taps and Space holds to speak. Typing a few words in the panel replaces the microphone.
 
 The public server is one small machine, kept up for the hackathon. If it does not answer, [run your own](#run-your-own).
+
+## For judges
+
+One command checks the whole loop with no glasses, no Telegram and no window, on live Polymarket percentages. It takes about ten seconds:
+
+```bash
+npm install && npm run smoke
+```
+
+| Criterion | In Call It | Where to check |
+|---|---|---|
+| Usefulness on G2 · 30% | A bold claim made in the group becomes one question in front of the wearer's eyes, answered without taking the phone out | The [video](https://youtu.be/rRhtBDJCrMI), [the screens](#on-the-glasses) |
+| Read and write · 25% | Reads live Polymarket percentages and the group's questions. Writes the wearer's answer back to the group with one swipe, for a fixed $10, with a 3-second undo. A hold and a few words find a question by voice | `npm run smoke`, its "Read" and "Write" parts; `picked` and `answer` in `server/index.ts` |
+| Technical execution · 20% | One bot for any number of groups, glasses linked by a code, a public server running now. Unit tests, a check with no window, a full run in the simulator | [Try it in a minute](#try-it-in-a-minute); `npm test`, `npm run smoke`, `npm run e2e` |
+| UX for display and voice · 15% | Drawn for 576 × 288: one question, one number, two answers with what each pays. Plain words, no odds or shares. Voice in the wearer's own language | [On the glasses](#on-the-glasses); `src/words.ts` and its test |
+| Business potential and safety · 10% | Any group can add the bot and play. Play money only, one secret kept on the server, a key per pair of glasses, a sandbox around the public server | [Money, keys and privacy](#money-keys-and-privacy), [Limits](#limits) |
+
+What this repository cannot show: Call It has only run in the Even Hub simulator, never on physical glasses.
 
 ## How it plays
 
@@ -125,8 +145,9 @@ To be understood in other languages, use a full model instead of the turbo one (
 ### Tests
 
 ```bash
-npm test       # the league's arithmetic, the wording, the choice of questions, the silence check
-npm run e2e    # the whole loop on a stack of its own: dry-run server, app and simulator, live Polymarket data
+npm test        # the league's arithmetic, the wording, the choice of questions, the silence check
+npm run smoke   # the whole loop with no window: a dry-run server, the glasses and the group played by the run itself
+npm run e2e     # the same loop through the simulator, checking the screens: it opens the simulator's window
 ```
 
 `npm run e2e` starts its own league server in dry run on port 8788, so nothing is posted to Telegram: it checks the screens of the glasses and the exact messages and buttons the bot would send. The speech check runs when `npm run stt` is up.
@@ -141,7 +162,7 @@ npm run e2e    # the whole loop on a stack of its own: dry-run server, app and s
 | `src/polymarket.ts` | Search on Polymarket's public API and the choice of three questions. |
 | `server/index.ts` | Telegram bot (long polling) for any number of groups, pairing of the glasses, their event stream, the leagues in `.data/league.json`. |
 | `server/speech.ts` | Rewrites the recording's header, drops a silent one, passes the rest to the whisper-server beside it. |
-| `e2e/league.ts` | The whole loop, run on a stack of its own: dry-run server, app, simulator. |
+| `e2e/` | The whole loop on a stack of its own: `smoke.ts` with no window, `league.ts` through the simulator. |
 | `deploy/macos/` | How the public server runs: two launchd services inside a sandbox. |
 | `video/` | The demo film, edited in code with Remotion. |
 | `docs/` | The images of this page, and reading notes on the SDK. |

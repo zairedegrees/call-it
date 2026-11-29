@@ -1,8 +1,21 @@
 {
   "name": "call-it",
+  "description": "A prediction league inside a Telegram group, played from Even G2 glasses on live Polymarket percentages, with play money.",
   "private": true,
   "version": "0.1.0",
   "license": "MIT",
+  "repository": "github:zairedegrees/call-it",
+  "homepage": "https://github.com/zairedegrees/call-it#readme",
+  "keywords": [
+    "even-realities",
+    "smart-glasses",
+    "telegram-bot",
+    "polymarket",
+    "prediction-market"
+  ],
+  "engines": {
+    "node": ">=22.6"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -13,7 +26,8 @@
     "test": "node --experimental-strip-types src/league.test.ts && node --experimental-strip-types src/words.test.ts && node --experimental-strip-types src/polymarket.test.ts && node --experimental-strip-types server/speech.test.ts",
     "e2e": "node --experimental-strip-types e2e/league.ts",
     "server": "node --experimental-strip-types server/index.ts",
-    "stt": "whisper-server -m .data/stt/ggml-large-v3-turbo-q5_0.bin --host 127.0.0.1 --port 8178 -l auto"
+    "stt": "whisper-server -m .data/stt/ggml-large-v3-turbo-q5_0.bin --host 127.0.0.1 --port 8178 -l auto",
+    "smoke": "node --experimental-strip-types e2e/smoke.ts"
   },
   "dependencies": {
     "@evenrealities/even_hub_sdk": "^0.0.16"
