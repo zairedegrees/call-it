@@ -2,6 +2,8 @@
 
 # Call It
 
+**Your friends talk. You call it.**
+
 A prediction league inside a Telegram group, played with play money on Polymarket's live percentages. Even Realities G2 glasses are the controller: a friend asks, the wearer answers with one swipe, the group takes sides.
 
 Built for the Heads Up: Even Realities Hackathon (Nov 23–29, 2026). Tracks: 01 Messaging & News (Telegram) and 02 Crypto & DeFi (Polymarket).
@@ -22,12 +24,14 @@ Nothing to clone and no bot to create: one server runs the league for every grou
      ```bash
      npx @evenrealities/evenhub-simulator https://callit.tail25f966.ts.net
      ```
-   - On G2, sideload it through dev mode in the Even app by scanning this code. This path has not been tried on real glasses (see [Limits](#limits)).
+   - On G2, sideload it through dev mode in the Even app by scanning this code, or take the packaged `call-it.ehpk` from the [latest release](https://github.com/zairedegrees/call-it/releases/latest). Neither has been tried on real glasses (see [Limits](#limits)).
 
      <img src="docs/qr.png" width="160" alt="QR code of the address above">
 3. The glasses show a code. Send `/glasses` and that code in the group: they are linked, and stay linked until the wearer sends `/unlink`.
 
 Then anyone in the group sends `/call` and a few words, like `/call arsenal league`.
+
+In the simulator, click in the phone panel first: the arrow keys swipe, Enter taps and Space holds to speak. Typing a few words in the panel replaces the microphone.
 
 The public server is one small machine, kept up for the hackathon. If it does not answer, [run your own](#run-your-own).
 
@@ -39,7 +43,17 @@ The public server is one small machine, kept up for the hackathon. If it does no
 4. The bot turns the message into a card. Everyone in the group can answer Yes or No with one button, for the same $10, or open "Details" for the market's own numbers.
 5. `/league` shows the standings, and `/bets` what you have open and the play money you have left. Open positions are valued at the current price, and a question settles when its market closes.
 
-The wearer can also start a question without the phone: hold the temple, say a few words, pick one of the three questions found.
+The wearer can also start a question without the phone: hold the temple, say a few words, pick one of the three questions found. On the public server the words can be said in another language: they are searched in English.
+
+## In the group
+
+| Command | Who | What it does |
+|---|---|---|
+| `/call` and a few words | anyone | offers up to three live Polymarket questions |
+| `/league` | anyone | the standings, at the current prices |
+| `/bets` | anyone | your open bets and the play money you have left |
+| `/glasses` and a code | the wearer | links the glasses that show this code to the chat |
+| `/unlink` | the wearer | takes the glasses out of the chat |
 
 ## On the glasses
 
@@ -80,8 +94,6 @@ curl -s localhost:8787/dev/pick -H 'content-type: application/json' -d '{"from":
 # swipe in the simulator, then a friend takes the other side
 curl -s localhost:8787/dev/counter -H 'content-type: application/json' -d '{"callId":1,"player":"leo","name":"Leo","side":"NO"}'
 ```
-
-In the phone panel of the simulator, the arrow keys swipe, Enter taps and Space holds. Typing a few words in the panel replaces the microphone.
 
 The league server listens on this machine only. To reach it from a phone on the same network, start it with `LEAGUE_HOST=0.0.0.0` and give the app its address in `VITE_LEAGUE_URL`.
 
@@ -129,13 +141,17 @@ npm run e2e    # the whole loop on a stack of its own: dry-run server, app and s
 | `src/polymarket.ts` | Search on Polymarket's public API and the choice of three questions. |
 | `server/index.ts` | Telegram bot (long polling) for any number of groups, pairing of the glasses, their event stream, the leagues in `.data/league.json`. |
 | `server/speech.ts` | Rewrites the recording's header, drops a silent one, passes the rest to the whisper-server beside it. |
+| `e2e/league.ts` | The whole loop, run on a stack of its own: dry-run server, app, simulator. |
+| `deploy/macos/` | How the public server runs: two launchd services inside a sandbox. |
+| `video/` | The demo film, edited in code with Remotion. |
+| `docs/` | The images of this page, and reading notes on the SDK. |
 
 The glasses app talks only to the league server. The server talks to Telegram, to Polymarket's public read-only API and to the local speech-to-text engine.
 
 ## Money, keys and privacy
 
 - Play money only. Nothing is bought, no wallet is connected, no funds are held. Percentages are real and read from Polymarket's public API. This is a game, not financial advice.
-- The only secret in the code's hands is the Telegram bot token. It stays on the server in `.env.local` and never reaches the app.
+- The only secret in the code's hands is the Telegram bot token. It stays on the server (in `.env.local` when you run your own) and never reaches the app.
 - Each pair of glasses makes a random key and keeps it. The server answers nothing without it, and a key only acts in the group it was linked to with `/glasses`.
 - With Telegram's privacy mode, which is the default and how @CallitEven_bot runs, the bot receives commands and button presses, not the group's conversation. The code acts on nothing else. The server keeps first names, Telegram user ids and positions in `.data/league.json`.
 - A link ends with `/unlink`, when the bot is removed from the chat, or when the wearer leaves it.
