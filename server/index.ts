@@ -258,7 +258,13 @@ async function answer(l: Group, a: Answer) {
     by: asked?.from ?? '', marketProb: tight(q.bid, q.ask) ? (q.bid + q.ask) / 2 : market.prob, positions: [],
   }
   const position = join(l, call, l.wearer, wearerName(l), a.side, q, STAKE)
-  if (!position) { back(); return { posted: false, broke: cashOf(l, l.wearer) < 1 } }
+  if (!position) {
+    const broke = cashOf(l, l.wearer) < 1
+    // out of play money: the question will not be answered, so the group is told instead of left waiting. Otherwise it waits again.
+    if (broke && asked) await tg('editMessageText', { chat_id: l.chatId, message_id: Number(a.messageId), text: `${wearerName(l)} is out of play money: ${market.question}` })
+    else back()
+    return { posted: false, broke }
+  }
   l.calls.push(call)
   if (asked) {
     call.messageId = Number(a.messageId)

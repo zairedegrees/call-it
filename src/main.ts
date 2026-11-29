@@ -343,8 +343,13 @@ async function listen() {
 }
 
 // the league server passes the recording to its speech-to-text engine
+// The finger and the fifteen-second limit can both end a recording: it ends once.
+let closing = false
 async function release() {
-  await bridge.audioControl(false)
+  if (mode !== 'listening' || closing) return
+  closing = true
+  clearTimeout(timer)
+  await bridge.audioControl(false).finally(() => { closing = false })
   show('busy', { big: 'Transcribing...' })
   let words = ''
   try {
