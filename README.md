@@ -138,7 +138,7 @@ The glasses app talks only to the league server. The server talks to Telegram, t
 - With Telegram's privacy mode, which is the default and how @CallitEven_bot runs, the bot receives commands and button presses, not the group's conversation. The code acts on nothing else. The server keeps first names, Telegram user ids and positions in `.data/league.json`.
 - A link ends with `/unlink`, when the bot is removed from the chat, or when the wearer leaves it.
 - The microphone is open only while the wearer holds. The recording goes to the league server, is transcribed on that machine by an open model and is not stored. No third-party speech or AI service is called.
-- On the public server, both programs run in a macOS sandbox ([`deploy/macos/sandbox.sb`](deploy/macos/sandbox.sb)): they cannot read the owner's home outside their own folder, write anywhere but `.data`, or ask the keychain.
+- On the public server, both programs run in a macOS sandbox ([`deploy/macos/sandbox.sb`](deploy/macos/sandbox.sb)): they cannot read the owner's home outside their own folder, write anywhere but `.data`, ask the keychain, or read the bot token from the disk.
 
 ## Limits
 

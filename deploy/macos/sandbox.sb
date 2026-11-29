@@ -1,7 +1,8 @@
 (version 1)
 ; How the public Call It server is run on its Mac: both programs are started by launchd (the two .plist files here)
 ; through `sandbox-exec -f` this file, read where it is: never from .data, the one folder those programs may write in.
-; Replace /Users/YOU/call-it with where the repository is, here and in the two plists, copy the plists to
+; Replace /Users/YOU/call-it with where the repository is, here and in the two plists, put the bot token in
+; io.callit.league.plist (then `chmod 600` it), copy the plists to
 ; ~/Library/LaunchAgents and load them with `launchctl bootstrap gui/$(id -u) <file>`. The address is published with
 ; `tailscale funnel --bg --https=8443 http://127.0.0.1:8787`.
 ; The league server and the speech engine answer the public internet. Whatever they are made to do,
@@ -14,3 +15,5 @@
 (deny file-read* file-write* (subpath "/Volumes"))
 (deny file-write* (subpath "/opt") (subpath "/Applications") (subpath "/Library") (subpath "/usr") (subpath "/private/etc"))
 (deny mach-lookup (global-name "com.apple.SecurityServer") (global-name "com.apple.securityd") (global-name "com.apple.secd"))
+; the token is handed to the league server by launchd (io.callit.league.plist): neither program reads it from the disk
+(deny file-read* (literal "/Users/YOU/call-it/.env.local"))
