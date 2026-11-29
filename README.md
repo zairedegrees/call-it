@@ -167,6 +167,16 @@ The glasses app talks only to the league server. The server talks to Telegram, t
 - The three questions offered are ranked by shared words and trading volume. When the right one is not among them, the words have to be said again.
 - The wearer can answer the same question twice, as two cards.
 
+## Feature requests
+
+For the APIs this app is built on: what was missing, and what we did instead.
+
+1. **Even Hub: a full-width image container.** An image container tops out at 288 × 144, so our 576 × 200 screen is four tiles and four `updateImageRawData` calls per change. Ask: one container up to the full display, or one call that updates several tiles together.
+2. **Even Hub: an alert while the app is closed.** A question from the group only reaches the glasses while Call It is open; otherwise the bot can only say so in the chat. Ask: a way for a plugin to raise a short, glanceable alert from the background.
+3. **Even Hub simulator: a run that needs no person.** It records from a real input device, so an automated run cannot cover a voice flow (a `long_press` opens the developer's microphone), and in 0.9.5 the page's timers stop when the window is hidden. Ask: a flag that plays a WAV file as the microphone, and timers that keep running under `--automation-port`.
+4. **Telegram Bot API: an edit that can notify.** When a bet settles, the card is edited, and an edited message rings nobody's phone. We send a second message under the card for that alone. Ask: an option on `editMessageText` to notify the chat.
+5. **Polymarket: the winner as a field.** A closed market does not say which outcome won: we read it from the final `outcomePrices`. Ask: an explicit winning outcome on resolved markets in the Gamma API.
+
 ## State before Nov 23
 
 Heads Up hackathon rule: say in the README what existed before Nov 23. As of 2026-11-21 this repository contained no app feature, only:
