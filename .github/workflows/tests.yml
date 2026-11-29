@@ -11,6 +11,3 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm test
       - run: npm run build
-      # the whole loop with no window, on live Polymarket percentages: it needs their API to answer this runner
-      - run: npm run smoke
-        continue-on-error: true

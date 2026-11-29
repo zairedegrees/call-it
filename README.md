@@ -4,7 +4,7 @@
 
 **Your friends talk. You call it.**
 
-[![tests](https://github.com/zairedegrees/call-it/actions/workflows/tests.yml/badge.svg)](https://github.com/zairedegrees/call-it/actions/workflows/tests.yml)
+[![tests](https://github.com/zairedegrees/call-it/actions/workflows/tests.yml/badge.svg)](https://github.com/zairedegrees/call-it/actions/workflows/tests.yml) [![live loop](https://github.com/zairedegrees/call-it/actions/workflows/smoke.yml/badge.svg)](https://github.com/zairedegrees/call-it/actions/workflows/smoke.yml)
 
 A prediction league inside a Telegram group, played with play money on Polymarket's live percentages. Even Realities G2 glasses are the controller: a friend asks, the wearer answers with one swipe, the group takes sides.
 
@@ -45,15 +45,22 @@ One command checks the whole loop with no glasses, no Telegram and no window, on
 npm install && npm run smoke
 ```
 
-| Criterion | In Call It | Where to check |
-|---|---|---|
-| Usefulness on G2 · 30% | A bold claim made in the group becomes one question in front of the wearer's eyes, answered without taking the phone out | The [video](https://youtu.be/rRhtBDJCrMI), [the screens](#on-the-glasses) |
-| Read and write · 25% | Reads live Polymarket percentages and the group's questions. Writes the wearer's answer back to the group with one swipe, for a fixed $10, with a 3-second undo. A hold and a few words find a question by voice | `npm run smoke`, its "Read" and "Write" parts; `picked` and `answer` in `server/index.ts` |
-| Technical execution · 20% | One bot for any number of groups, glasses linked by a code, a public server running now. Unit tests, a check with no window, a full run in the simulator | [Try it in a minute](#try-it-in-a-minute); `npm test`, `npm run smoke`, `npm run e2e` |
-| UX for display and voice · 15% | Drawn for 576 × 288: one question, one number, two answers with what each pays. Plain words, no odds or shares. Voice in the wearer's own language | [On the glasses](#on-the-glasses); `src/words.ts` and its test |
-| Business potential and safety · 10% | Any group can add the bot and play. Play money only, one secret kept on the server, a key per pair of glasses, a sandbox around the public server | [Money, keys and privacy](#money-keys-and-privacy), [Limits](#limits) |
+GitHub runs it at every push: [see its last run](https://github.com/zairedegrees/call-it/actions/workflows/smoke.yml). It needs Polymarket's public API to answer, and says so when it does not.
 
-What this repository cannot show: Call It has only run in the Even Hub simulator, never on physical glasses.
+| Criterion | In Call It | How it is checked |
+|---|---|---|
+| Usefulness on G2 · 30% | A bold claim made in the group becomes one question in front of the wearer's eyes, answered without taking the phone out | Shown, not measured: the [video](https://youtu.be/rRhtBDJCrMI), [the screens](#on-the-glasses). Nobody has worn it yet |
+| Read and write · 25% | Reads live Polymarket percentages and the group's questions. Writes the wearer's answer back to the group with one swipe, for a fixed $10, with a 3-second undo. A hold and a few words find a question by voice | `npm run smoke`: the question read from Polymarket, the answer written back, the settlement. `npm run e2e`, in the simulator: the swipe, the undo, a question found by a few words |
+| Technical execution · 20% | One bot for any number of groups, glasses linked by a code, a public server running now. Unit tests, a check with no window, a full run in the simulator | [Try it in a minute](#try-it-in-a-minute) for the public server; `npm test`, `npm run smoke`, `npm run e2e`. Two groups side by side: `npm run e2e` |
+| UX for display and voice · 15% | Drawn for 576 × 288: one question, one number, two answers with what each pays. Plain words, no odds or shares. Voice in the wearer's own language | `npm run e2e` reads the screens in the simulator; `src/words.ts` has its own test. Another language than English: tried by hand on the public server |
+| Business potential and safety · 10% | Any group can add the bot and play. Play money only, one secret kept on the server, a key per pair of glasses, a sandbox around the public server | `npm run smoke`, its "Doors" part: no key, an answer to a question never offered, another chat. The rest is to read: [Money, keys and privacy](#money-keys-and-privacy), [`deploy/macos/sandbox.sb`](deploy/macos/sandbox.sb), [Limits](#limits) |
+
+How far each check goes:
+
+- **With no window, at every push** (`npm run smoke`): linking the glasses, a question from the group, the answer written back as a card, a friend on the other side, `/bets`, settlement, standings, refused requests. The run closes the market itself to check settlement: the real one is still open.
+- **In the Even Hub simulator, on a desktop** (`npm run e2e`): the screens of the glasses, the swipe and its 3-second undo, skipping, two questions in a row, a second group. The words are typed in the simulator's panel in place of the microphone, and a recording is turned into text by the server when the speech engine is up.
+- **By hand only**: voice in another language, and the bot on Telegram's own servers, both on the public server.
+- **Not at all**: physical G2 glasses. The display over Bluetooth, the gestures on the temple and the microphones are untested.
 
 ## How it plays
 

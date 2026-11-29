@@ -20,6 +20,12 @@ const post = async (path: string, body: object, key?: string) => {
   return { status: res.status, body: res.ok ? await res.json() : undefined }
 }
 
+// The percentages are Polymarket's own: when its public API cannot be reached, the run says so instead of failing halfway.
+if (!(await fetch(`https://gamma-api.polymarket.com/public-search?q=${encodeURIComponent(WORDS)}`, { signal: AbortSignal.timeout(10_000) }).then(r => r.ok, () => false))) {
+  console.log("Polymarket's public API (gamma-api.polymarket.com) cannot be reached from here, and this run plays on its live percentages.\nNothing was checked. `npm test` and `npm run build` need no network.")
+  process.exit(2)
+}
+
 // The server, in dry run: every message the bot would send is printed, and kept here.
 rmSync(FILE, { force: true })
 const telegram: { method: string; body: any }[] = []
